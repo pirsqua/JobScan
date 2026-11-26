@@ -267,6 +267,33 @@ class TestCrawlOrchestration:
         assert "Taleo Co" in stats.boards_failed[0]
         assert "no adapter registered" in stats.boards_failed[0]
 
+    @respx.mock
+    def test_a_failed_board_is_described_in_one_line(self, db: Database, settings):
+        # httpx's message adds a line pointing at MDN; it broke the report's Markdown list.
+        db.upsert_company(make_company("Gone Co", "goneco", ats_type=AtsType.LEVER))
+        respx.get("https://api.lever.co/v0/postings/goneco").mock(return_value=httpx.Response(404))
+
+        stats = crawl_all(db, settings, companies=db.list_companies(active_only=True))
+
+        [failure] = stats.boards_failed
+        assert failure.startswith("Gone Co (lever/goneco): lever board 'goneco': request failed:")
+        assert "404 Not Found" in failure
+        assert "\n" not in failure and "For more information" not in failure
+
+    @respx.mock
+    def test_a_cloudflare_challenge_is_named_as_one(self, db: Database, settings):
+        # "429 Too Many Requests" read like the crawl's own pace; it's the board refusing scripts.
+        db.upsert_company(make_company("Walled Co", "walled/wd5/Careers", ats_type=AtsType.WORKDAY))
+        respx.post("https://walled.wd5.myworkdayjobs.com/wday/cxs/walled/Careers/jobs").mock(
+            return_value=httpx.Response(429, headers={"cf-mitigated": "challenge"})
+        )
+
+        stats = crawl_all(db, settings, companies=db.list_companies(active_only=True))
+
+        assert stats.boards_failed == [
+            "Walled Co (workday/walled/wd5/Careers): blocked by a Cloudflare bot challenge (HTTP 429)"
+        ]
+
 
 def _greenhouse_board(job_id: int, title: str = "Senior Backend Engineer") -> dict:
     return {

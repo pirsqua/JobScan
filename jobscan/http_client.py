@@ -7,6 +7,11 @@ the 83 board failures were of that kind (FMX's Workable board answering 429 four
 Oracle board a 503 once), and Siemens' Avature board times out on ~5% of its parallel detail
 requests, a different handful each run. The other 78 board failures were permanent (Workday boards
 that moved, board IDs that no longer exist), and retrying those would only slow the crawl down.
+
+A Cloudflare bot challenge (``cf-mitigated: challenge``, usually on a 429) isn't retried either: it
+asks for a browser to solve it, and a script waiting a few seconds doesn't become one. Since mid
+November 2026 Cloudflare challenges requests to many Workday boards; on 2026-11-24 none of the 10
+retries across five challenged boards got through.
 """
 
 from __future__ import annotations
@@ -66,6 +71,16 @@ class RetryTransport(httpx.BaseTransport):
                     raise
                 problem, wait = type(exc).__name__, _backoff(retries)
             else:
+                if is_bot_challenge(response):
+                    logger.warning(
+                        "http request challenged",
+                        extra=log_extra(
+                            url=str(request.url),
+                            status=response.status_code,
+                            cf_ray=response.headers.get("cf-ray"),
+                        ),
+                    )
+                    return response
                 if response.status_code != 429 and response.status_code < 500:
                     return response
                 retry_after = response.headers.get("retry-after")
@@ -105,6 +120,11 @@ class RetryTransport(httpx.BaseTransport):
 
     def close(self) -> None:
         self._inner.close()
+
+
+def is_bot_challenge(response: httpx.Response) -> bool:
+    """Whether Cloudflare answered with a challenge for a browser to solve instead of the page."""
+    return response.headers.get("cf-mitigated") == "challenge"
 
 
 def _backoff(retries: int) -> float:

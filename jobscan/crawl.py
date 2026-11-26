@@ -29,7 +29,7 @@ from jobscan.adapters import ADAPTERS
 from jobscan.adapters.base import AdapterError
 from jobscan.config import Settings
 from jobscan.db import Database
-from jobscan.http_client import make_client
+from jobscan.http_client import is_bot_challenge, make_client
 from jobscan.job_family import is_engineering_title
 from jobscan.logging_setup import get_logger, log_extra
 from jobscan.models import Company, CrawlRunStats, RawPosting
@@ -63,7 +63,7 @@ def _fetch_board(company: Company, http_client: httpx.Client) -> _BoardFetch:
                 error=str(exc),
             ),
         )
-        return _BoardFetch(failure=str(exc))
+        return _BoardFetch(failure=_describe_failure(exc))
     except Exception as exc:  # noqa: BLE001 - adapters are third-party-facing, isolate the run from surprises
         logger.error(
             "board fetch raised unexpected error",
@@ -71,6 +71,20 @@ def _fetch_board(company: Company, http_client: httpx.Client) -> _BoardFetch:
         )
         return _BoardFetch(failure=f"unexpected error: {exc}")
     return _BoardFetch(postings=postings, incomplete=adapter.incomplete)
+
+
+def _describe_failure(exc: AdapterError) -> str:
+    """One line for the report and the CLI. A Cloudflare challenge is named as one — "429 Too Many
+    Requests" reads like the crawl's own pace, when it's the board refusing scripts. httpx's errors
+    add a line pointing at MDN's page for the status; it's dropped, and any other lines (Pydantic's
+    validation errors run to several) are joined."""
+    cause = exc.__cause__
+    if isinstance(cause, httpx.HTTPStatusError) and is_bot_challenge(cause.response):
+        return f"blocked by a Cloudflare bot challenge (HTTP {cause.response.status_code})"
+    lines = [line.strip() for line in str(exc).splitlines()]
+    return " ".join(
+        line for line in lines if line and not line.startswith("For more information check:")
+    )
 
 
 def crawl_all(

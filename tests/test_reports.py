@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from jobscan.db import Database
 from jobscan.evaluate import evaluate_all
+from jobscan.models import CrawlRunStats
 from jobscan.reports.csv_report import write_csv_report
 from jobscan.reports.data import assemble_report_data
 from jobscan.reports.json_report import build_json_report
@@ -101,6 +104,22 @@ class TestReports:
         )
         assert "Awaiting evaluation: **1**" in current
         assert build_json_report(data)["pool"]["evaluated"] == 1
+
+    def test_each_failed_board_gets_its_own_line(self, db: Database, settings):
+        stats = CrawlRunStats(
+            started_at=datetime(2026, 11, 25, 6, 43, tzinfo=UTC),
+            companies_attempted=3,
+            companies_succeeded=1,
+            boards_failed=["Walled Co (workday/w): blocked", "Gone Co (lever/g): 404"],
+        )
+
+        markdown = render_markdown(assemble_report_data(db, settings, crawl_stats=stats))
+
+        assert (
+            "**1** of 3 companies crawled; 2 failed:\n"
+            "  - Walled Co (workday/w): blocked\n"
+            "  - Gone Co (lever/g): 404\n"
+        ) in markdown
 
     def test_a_deactivated_companys_postings_leave_the_report(self, db: Database, settings):
         company = seed_company(db, "Acme Corp")

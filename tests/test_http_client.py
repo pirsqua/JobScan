@@ -87,6 +87,18 @@ class TestRetryTransport:
         assert len(received) == 1
         assert waits == []
 
+    @pytest.mark.parametrize("status", [429, 403, 503])
+    def test_a_cloudflare_bot_challenge_is_not_retried(self, status):
+        # It wants a browser to solve it; on 2026-11-24 none of 10 retries on Workday got through.
+        waits: list[float] = []
+        client, received = client_answering(
+            httpx.Response(status, headers={"cf-mitigated": "challenge"}), waits=waits
+        )
+
+        assert client.get("https://boards.example.com/jobs").status_code == status
+        assert len(received) == 1
+        assert waits == []
+
     @pytest.mark.parametrize("status", [301, 400, 403, 404])
     def test_permanent_answers_are_not_retried(self, status):
         # Moved Workday boards and removed board IDs were 78 of the first 83 board failures.

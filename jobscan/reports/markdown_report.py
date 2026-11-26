@@ -82,12 +82,13 @@ def _render_stats(data: ReportData) -> list[str]:
     cs, es = data.crawl_stats, data.evaluate_stats
     lines = ["## Run statistics", "", "### Latest run", ""]
     if cs:
-        failed = f" — failed: {'; '.join(cs.boards_failed)}" if cs.boards_failed else ""
+        failed = f"; {len(cs.boards_failed)} failed:" if cs.boards_failed else ""
+        lines.append(
+            f"- Crawl ({_seattle_time(cs.started_at)}): **{cs.companies_succeeded}** of "
+            f"{cs.companies_attempted} companies crawled{failed}"
+        )
+        lines += [f"  - {failure}" for failure in cs.boards_failed]
         lines += [
-            (
-                f"- Crawl ({_seattle_time(cs.started_at)}): **{cs.companies_succeeded}** of "
-                f"{cs.companies_attempted} companies crawled{failed}"
-            ),
             (
                 f"- Postings fetched: {cs.postings_fetched} across all departments, "
                 f"{cs.postings_out_of_family} of them outside software engineering (never stored)"
