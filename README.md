@@ -304,24 +304,17 @@ Your registry file (`jobscan_companies.yaml` in your data folder; start from
 `data/companies.example.yaml`) lists the companies to search. Code reads `name`, `domain`,
 `careers_url`, `ats_type`, `board_id`, `classification`, `active`, `applied` (a label shown by
 `companies list`; individual applications go in the applications file), `culture_score` and
-`culture_confidence`, `discovery_source` and `notes`; the rest (`priority`, `fit_lanes`,
-`remote_signal`, `compensation_signal`, `evidence_level`) is research metadata for you.
+`culture_confidence`, `discovery_source` and `notes`; the rest (`fit_lanes`, `remote_signal`,
+`compensation_signal`, `evidence_level`) is research metadata for you.
 
 JobScan doesn't judge employer culture. Each company's `notes` carry dated evidence instead —
 recent engineering-review scores, layoffs, remote policy, what its postings actually ask for. An
 optional `culture_score` (0–10, your own grade of that evidence) and `culture_confidence` (how much
 evidence is behind it) appear beside each of the company's roles in the report; no code filters
-or ranks on them. Its `priority` grades all of it:
-
-| Priority | Meaning |
-|---|---|
-| **A** | Excellent: good recent engineering culture, your stack, remote roles at your target pay, and it has produced a Best Bet |
-| **A-** | Same bar, producing Growth Bets or Stretches, or posting in-stack roles regularly |
-| **B+** | Good culture and in-stack remote roles reach evaluation, but nothing shortlisted yet — or a strong shortlist record with mixed culture |
-| **B** | Decent, with one real question mark: thin culture evidence, infrequent in-stack roles, or mixed culture |
-| **C** | A good company that rarely posts remote roles in your stack — a watch |
-| **D** | Active but weak: mixed-to-poor culture or a poor fit, kept for a specific reason (you applied, or it still produces roles) |
-| **F** | Inactive: the note says why — culture, no remote roles, wrong stack, or no crawlable board (kept for manual checks) |
+or ranks on them. What decides whether a company is searched is `active`: set it to `false`, with
+the reason in `notes`, for a company whose culture falls below your bar, that posts no remote
+roles in your stack, or that has no crawlable board. Keep the row rather than deleting it, so
+later research doesn't add the company again.
 
 Before adding a company, run `companies probe <ats_type> <board_id>` to see what its live postings
 would send to evaluation.

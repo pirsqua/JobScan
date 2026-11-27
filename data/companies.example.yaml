@@ -1,6 +1,6 @@
 # Example employer registry. Keep your real one in your data folder as jobscan_companies.yaml
 # (JOBSCAN_DATA_DIR, or private/), where `python -m jobscan companies import` picks it up (see README,
-# "The employer registry", for every field and the priority scale). Probe a board before adding
+# "The employer registry", for every field). Probe a board before adding
 # it: python -m jobscan companies probe <ats_type> <board_id>
 - name: Acme
   domain: acme.example.com
@@ -9,7 +9,6 @@
   board_id: acme
   classification: product
   active: true
-  priority: B
   culture_score: 7.5
   culture_confidence: medium
   fit_lanes: [python, apis]
@@ -26,5 +25,4 @@
   board_id: ""
   classification: product
   active: false
-  priority: F
   notes: "No crawlable board — kept inactive, for manual checks."
