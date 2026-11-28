@@ -1,8 +1,10 @@
 from jobscan.adapters.ashby import AshbyAdapter
 from jobscan.adapters.avature import AvatureAdapter
+from jobscan.adapters.bamboohr import BambooHRAdapter
 from jobscan.adapters.base import SourceAdapter
 from jobscan.adapters.directemployers import DirectEmployersAdapter
 from jobscan.adapters.esri import EsriAdapter
+from jobscan.adapters.gem import GemAdapter
 from jobscan.adapters.greenhouse import GreenhouseAdapter
 from jobscan.adapters.icims import ICIMSAdapter
 from jobscan.adapters.jazzhr import JazzHRAdapter
@@ -34,14 +36,18 @@ ADAPTERS: dict[AtsType, type[SourceAdapter]] = {
     AtsType.ORACLE: OracleAdapter,
     AtsType.DIRECTEMPLOYERS: DirectEmployersAdapter,
     AtsType.PINPOINT: PinpointAdapter,
+    AtsType.GEM: GemAdapter,
+    AtsType.BAMBOOHR: BambooHRAdapter,
 }
 
 __all__ = [
     "ADAPTERS",
     "AshbyAdapter",
     "AvatureAdapter",
+    "BambooHRAdapter",
     "DirectEmployersAdapter",
     "EsriAdapter",
+    "GemAdapter",
     "GreenhouseAdapter",
     "ICIMSAdapter",
     "JazzHRAdapter",

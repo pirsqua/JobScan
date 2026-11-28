@@ -325,7 +325,8 @@ their job and evaluation history.
 
 **Crawled platforms (`ats_type`):** `greenhouse`, `ashby`, `lever`, `workday`, `jobvite`,
 `smartrecruiters`, `avature`, `rippling`, `jazzhr`, `icims` (classic portal), `jibe` (iCIMS career
-sites), `workable`, `oracle` (Oracle Recruiting Cloud), `directemployers`, `pinpoint` and `esri`.
+sites), `workable`, `oracle` (Oracle Recruiting Cloud), `directemployers`, `pinpoint`, `gem`,
+`bamboohr` and `esri`.
 `board_id` is the company's token in that platform's public URL (Workday uses
 `tenant/cluster/site`, and Workday, SmartRecruiters, Avature and Jibe accept the platform's own
 server-side filters as a query string — see each adapter's docstring). `taleo`, `phenom`,

@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 class AtsType(str, Enum):
     """Greenhouse/Ashby/Lever/Workday/Jobvite/Esri/SmartRecruiters/Avature/Rippling/JazzHR/iCIMS/Workable/
-    Jibe/Oracle/DirectEmployers/Pinpoint have
+    Jibe/Oracle/DirectEmployers/Pinpoint/Gem/BambooHR have
     real adapters (see jobscan.adapters.ADAPTERS). The rest are recorded-but-not-yet-crawlable — a
     registry curator can note that a company uses e.g. Taleo without the import failing, and
     jobscan.crawl already skips any company whose ats_type has no entry in ADAPTERS (reported as
@@ -67,7 +67,11 @@ class AtsType(str, Enum):
     Association's member career microsites; PINPOINT is Pinpoint's public postings feed. Each reads
     the JSON the board's own front end reads (see the adapter docstrings); all confirmed live
     without bot-gating on 2026-10-12. Dayforce's own recruiting portal is not among them: its job
-    search answers 403 behind Cloudflare bot management."""
+    search answers 403 behind Cloudflare bot management (still 403 on 2026-11-27).
+
+    GEM is Gem ATS's documented public Job Board API (jobs.gem.com/{board}); BAMBOOHR is the JSON
+    the hosted BambooHR careers page ({company}.bamboohr.com/careers) reads. Both confirmed live
+    without bot-gating on 2026-11-27."""
 
     GREENHOUSE = "greenhouse"
     ASHBY = "ashby"
@@ -85,6 +89,8 @@ class AtsType(str, Enum):
     ORACLE = "oracle"
     DIRECTEMPLOYERS = "directemployers"
     PINPOINT = "pinpoint"
+    GEM = "gem"
+    BAMBOOHR = "bamboohr"
     TALEO = "taleo"
     PHENOM = "phenom"
     EIGHTFOLD = "eightfold"

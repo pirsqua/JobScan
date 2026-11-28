@@ -9,9 +9,11 @@ import respx
 
 from jobscan.adapters.ashby import AshbyAdapter
 from jobscan.adapters.avature import AvatureAdapter
+from jobscan.adapters.bamboohr import BambooHRAdapter
 from jobscan.adapters.base import AdapterError
 from jobscan.adapters.directemployers import DirectEmployersAdapter
 from jobscan.adapters.esri import EsriAdapter
+from jobscan.adapters.gem import GemAdapter
 from jobscan.adapters.greenhouse import GreenhouseAdapter
 from jobscan.adapters.icims import ICIMSAdapter
 from jobscan.adapters.jazzhr import JazzHRAdapter
@@ -34,6 +36,7 @@ from jobscan.models import (
     WorkplaceType,
 )
 from jobscan.normalize import normalize_posting
+from jobscan.parsing import normalize_employment_type
 
 
 @pytest.fixture()
@@ -2793,3 +2796,175 @@ class TestPinpointAdapter:
 
         with pytest.raises(AdapterError, match="pinpoint board 'infor'"):
             PinpointAdapter(http_client).fetch_postings("infor")
+
+
+class TestGemAdapter:
+    URL = "https://api.gem.com/job_board/v0/acme/job_posts/"
+
+    @staticmethod
+    def post(**overrides) -> dict:
+        post = {
+            "id": "am9icG9zdDox",
+            "title": " Senior Backend Engineer — Platform ",
+            "absolute_url": "https://jobs.gem.com/acme/am9icG9zdDox",
+            "content": "<h3>Description</h3><p>Build APIs. $180,000 - $220,000.</p>",
+            "content_plain": "Description\nBuild APIs.",
+            "location": {"name": "United States - Remote"},
+            "location_type": "remote",
+            "offices": [
+                {"name": "Wilmington, NC ", "location": {"name": "United States - Remote"}}
+            ],
+            "departments": [{"id": "d1", "name": "Engineering"}],
+            "employment_type": "full_time",
+            "first_published_at": "2026-10-20T18:45:25.469Z",
+            "updated_at": "2026-11-20T15:02:53.568Z",
+        }
+        return {**post, **overrides}
+
+    @respx.mock
+    def test_reads_every_post(self, http_client):
+        respx.get(self.URL).mock(
+            return_value=httpx.Response(
+                200,
+                json=[
+                    self.post(),
+                    self.post(
+                        id="am9icG9zdDoy",
+                        location={"name": ""},
+                        location_type="in_office",
+                        offices=[
+                            {"name": "Seattle Hybrid", "location": None},
+                            {"name": "SF", "location": {"name": "San Francisco, United States"}},
+                        ],
+                    ),
+                ],
+            )
+        )
+
+        remote, office = GemAdapter(http_client).fetch_postings("acme")
+
+        assert remote.title == "Senior Backend Engineer — Platform"
+        assert remote.location_raw == "United States - Remote"
+        assert remote.workplace_type == WorkplaceType.REMOTE
+        assert normalize_employment_type(remote.employment_type_raw) == EmploymentType.FULL_TIME
+        assert remote.department == "Engineering"
+        assert remote.published_at == "2026-10-20T18:45:25.469Z"
+        assert "$180,000 - $220,000" in remote.description_html
+        assert remote.posting_url == "https://jobs.gem.com/acme/am9icG9zdDox"
+        # An empty location falls back to the offices, by place where one is given.
+        assert office.location_raw == "Seattle Hybrid; San Francisco, United States"
+        assert office.workplace_type == WorkplaceType.ONSITE
+
+    @respx.mock
+    def test_unknown_board_is_an_adapter_error(self, http_client):
+        respx.get(self.URL).mock(return_value=httpx.Response(404))
+
+        with pytest.raises(AdapterError, match="gem board 'acme'"):
+            GemAdapter(http_client).fetch_postings("acme")
+
+    @respx.mock
+    def test_an_unexpected_shape_is_an_adapter_error(self, http_client):
+        respx.get(self.URL).mock(return_value=httpx.Response(200, json={"error": "no board"}))
+
+        with pytest.raises(AdapterError, match="unexpected response shape"):
+            GemAdapter(http_client).fetch_postings("acme")
+
+
+class TestBambooHRAdapter:
+    LIST_URL = "https://acme.bamboohr.com/careers/list"
+
+    @staticmethod
+    def detail_url(job_id: str) -> str:
+        return f"https://acme.bamboohr.com/careers/{job_id}/detail"
+
+    @staticmethod
+    def detail(job_id: str, title: str, **overrides) -> dict:
+        opening = {
+            "jobOpeningShareUrl": f"https://acme.bamboohr.com/careers/{job_id}",
+            "jobOpeningName": title,
+            "description": "<p>Build the platform in Python.</p>",
+            "compensation": None,
+            "datePosted": "2026-06-26",
+            "departmentLabel": "Development",
+            "employmentStatusLabel": "Full-Time",
+            "location": {"city": None, "state": None, "postalCode": None, "addressCountry": None},
+            "atsLocation": {"country": None, "state": None, "city": None},
+            "locationType": "2",
+        }
+        return {"meta": {}, "result": {"jobOpening": {**opening, **overrides}, "formFields": {}}}
+
+    @staticmethod
+    def listing(*briefs: tuple[str, str]) -> dict:
+        return {
+            "meta": {"totalCount": len(briefs)},
+            "result": [{"id": job_id, "jobOpeningName": title} for job_id, title in briefs],
+        }
+
+    @respx.mock
+    def test_reads_engineering_postings_only(self, http_client):
+        respx.get(self.LIST_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json=self.listing(
+                    ("384", "Senior Full-Stack Developer"),
+                    ("395", "Account Executive"),
+                    ("385", "Senior Software Engineer"),
+                ),
+            )
+        )
+        respx.get(self.detail_url("384")).mock(
+            return_value=httpx.Response(
+                200,
+                json=self.detail(
+                    "384",
+                    "Senior Full-Stack Developer",
+                    compensation="$150,000 - $180,000",
+                    atsLocation={"country": "United States", "state": "Florida", "city": None},
+                    locationType="1",
+                ),
+            )
+        )
+        respx.get(self.detail_url("385")).mock(
+            return_value=httpx.Response(
+                200,
+                json=self.detail(
+                    "385",
+                    "Senior Software Engineer",
+                    location={"city": "Scottsdale", "state": "Arizona", "addressCountry": None},
+                ),
+            )
+        )
+        sales = respx.get(self.detail_url("395"))
+
+        remote, office = BambooHRAdapter(http_client).fetch_postings("acme")
+
+        assert not sales.called  # the title gate runs before any detail request
+        assert remote.source_job_id == "384"
+        assert remote.location_raw == "Florida, United States"
+        assert remote.workplace_type == WorkplaceType.REMOTE
+        assert "Compensation: $150,000 - $180,000" in remote.description_html
+        assert remote.posting_url == "https://acme.bamboohr.com/careers/384"
+        assert remote.employment_type_raw == "Full-Time"
+        assert remote.published_at == "2026-06-26"
+        # Only "1" is read as remote; anything else is left to the location and the text.
+        assert office.location_raw == "Scottsdale, Arizona"
+        assert office.workplace_type is None
+
+    @respx.mock
+    def test_a_detail_that_keeps_failing_marks_the_fetch_incomplete(self, http_client):
+        respx.get(self.LIST_URL).mock(
+            return_value=httpx.Response(200, json=self.listing(("384", "Software Engineer")))
+        )
+        respx.get(self.detail_url("384")).mock(return_value=httpx.Response(503))
+
+        adapter = BambooHRAdapter(http_client)
+
+        assert list(adapter.fetch_postings("acme")) == []
+        assert adapter.incomplete is True
+
+    @respx.mock
+    def test_unknown_company_is_an_adapter_error(self, http_client):
+        respx.get(self.LIST_URL).mock(return_value=httpx.Response(404))
+
+        with pytest.raises(AdapterError, match="bamboohr board 'acme'"):
+            BambooHRAdapter(http_client).fetch_postings("acme")

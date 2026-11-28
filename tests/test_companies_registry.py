@@ -109,6 +109,57 @@ class TestRegistryImport:
         _, total, _ = import_registry(db, path)
         assert total == 2
 
+    def test_a_company_moved_to_another_board_keeps_its_row(
+        self, tmp_path: Path, db: Database, settings
+    ):
+        # Observed: PostHog, Vantaca, Supio, Paces and ScalePad went from `custom` (keyed by
+        # domain) to real boards, and the import added five rows beside five empty old ones.
+        path = tmp_path / "companies.csv"
+        path.write_text(CSV_CONTENT, encoding="utf-8")
+        import_registry(db, path)
+        acme = next(c for c in db.list_companies(active_only=False) if c.name == "Acme Corp")
+        db.upsert_job(
+            normalize_posting(
+                RawPosting(
+                    source_job_id="1",
+                    title="Senior Backend Engineer",
+                    location_raw="Remote - US",
+                    employment_type_raw="Full-time",
+                    description_html="<p>Build APIs.</p>",
+                    description_text=None,
+                    posting_url="https://acme.example.com/1",
+                    apply_url=None,
+                ),
+                acme,
+                settings,
+            )
+        )
+
+        path.write_text(CSV_CONTENT.replace("greenhouse,acme", "ashby,acme-co"), encoding="utf-8")
+        _, total, _ = import_registry(db, path)
+
+        assert total == 2
+        moved = next(c for c in db.list_companies(active_only=False) if c.name == "Acme Corp")
+        assert (moved.id, moved.ats_type, moved.board_id) == (acme.id, AtsType.ASHBY, "acme-co")
+        assert db.count_jobs() == 1  # its history stays with it
+
+    def test_a_company_with_two_boards_keeps_both_rows(self, tmp_path: Path, db: Database):
+        path = tmp_path / "companies.csv"
+        path.write_text("name,ats_type,board_id\nAcme Corp,greenhouse,acme\n", encoding="utf-8")
+        import_registry(db, path)
+
+        path.write_text(
+            "name,ats_type,board_id\nAcme Corp,greenhouse,acme\nAcme Corp,workday,acme/wd1/Acme\n",
+            encoding="utf-8",
+        )
+        _, total, _ = import_registry(db, path)
+
+        assert total == 2
+        assert {c.ats_type for c in db.list_companies(active_only=False)} == {
+            AtsType.GREENHOUSE,
+            AtsType.WORKDAY,
+        }
+
     def test_replace_deactivates_companies_not_in_new_file(self, tmp_path: Path, db: Database):
         old_path = tmp_path / "old.csv"
         old_path.write_text(CSV_CONTENT, encoding="utf-8")
@@ -176,7 +227,7 @@ class TestRegistryImport:
 
     def test_unknown_ats_type_raises(self, tmp_path: Path):
         path = tmp_path / "bad.csv"
-        path.write_text("name,ats_type,board_id\nBadCo,bamboohr,badco\n", encoding="utf-8")
+        path.write_text("name,ats_type,board_id\nBadCo,notanats,badco\n", encoding="utf-8")
         with pytest.raises(RegistryImportError):
             parse_registry_file(path)
 

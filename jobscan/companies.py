@@ -119,17 +119,20 @@ def import_registry(
     ``delete=True`` instead permanently deletes those companies along with every job, evaluation,
     snapshot and filter-log entry tied to them. Irreversible — prefer ``replace`` unless the data
     is genuinely meant to be discarded.
+
+    A company whose row now names another board keeps its database row, re-keyed
+    (``Database.move_company_board``), rather than gaining a second one.
     """
     companies = parse_registry_file(path)
+    keys = {(c.ats_type, c.board_id) for c in companies}
     for company in companies:
+        db.move_company_board(company, keys)
         db.upsert_company(company)
 
     removed = 0
     if delete:
-        keys = {(c.ats_type, c.board_id) for c in companies}
         removed = db.delete_companies_except(keys)
     elif replace:
-        keys = {(c.ats_type, c.board_id) for c in companies}
         removed = db.deactivate_companies_except(keys)
 
     total = len(db.list_companies(active_only=False))

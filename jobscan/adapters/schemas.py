@@ -589,3 +589,97 @@ class PinpointPosting(BaseModel):
 class PinpointPostingsResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     data: list[PinpointPosting] = []
+
+
+# ---------------------------------------------------------------------------
+# Gem: GET https://api.gem.com/job_board/v0/{board}/job_posts/  (top-level JSON array, every post)
+# ---------------------------------------------------------------------------
+
+
+class GemPlace(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    name: str | None = None
+
+
+class GemOffice(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    # The office's own label ("Seattle Hybrid", "Wilmington, NC "); `location` is where it is, and
+    # is null on some offices.
+    name: str | None = None
+    location: GemPlace | None = None
+
+
+class GemJobPost(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str = ""
+    absolute_url: str | None = None
+    # Raw HTML, not entity-escaped like Greenhouse's.
+    content: str | None = None
+    # Empty on some posts, whose offices carry the location instead.
+    location: GemPlace | None = None
+    # "remote", "hybrid" or "in_office".
+    location_type: str | None = None
+    offices: list[GemOffice] = []
+    departments: list[GemPlace] = []
+    # "full_time", ...
+    employment_type: str | None = None
+    first_published_at: str | None = None
+    updated_at: str | None = None
+
+
+GemJobPostsAdapter = TypeAdapter(list[GemJobPost])
+
+
+# ---------------------------------------------------------------------------
+# BambooHR hosted careers page: GET https://{company}.bamboohr.com/careers/list, then
+# GET .../careers/{id}/detail per posting
+# ---------------------------------------------------------------------------
+
+
+class BambooHRLocation(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    city: str | None = None
+    state: str | None = None
+    # `atsLocation` names the country `country`; `location` names it `addressCountry`.
+    country: str | None = None
+    addressCountry: str | None = None
+
+
+class BambooHRJobBrief(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    jobOpeningName: str = ""
+
+
+class BambooHRListResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    result: list[BambooHRJobBrief] = []
+
+
+class BambooHRJobOpening(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    jobOpeningName: str = ""
+    jobOpeningShareUrl: str | None = None
+    description: str | None = None
+    # Free text, e.g. "$120,000 - $140,000"; null when unpublished.
+    compensation: str | None = None
+    datePosted: str | None = None
+    departmentLabel: str | None = None
+    employmentStatusLabel: str | None = None
+    # The office, when the role has one.
+    location: BambooHRLocation | None = None
+    # Where the employee may be, set instead of `location` on remote roles.
+    atsLocation: BambooHRLocation | None = None
+    # A code as a string; see jobscan.adapters.bamboohr for what is known of it.
+    locationType: str | None = None
+
+
+class BambooHRDetail(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    jobOpening: BambooHRJobOpening
+
+
+class BambooHRDetailResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    result: BambooHRDetail

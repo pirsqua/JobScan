@@ -472,6 +472,34 @@ class Database:
         sql += " ORDER BY name"
         return [self._row_to_company(r) for r in self.conn.execute(sql)]
 
+    def move_company_board(self, company: Company, listed: set[tuple[AtsType, str]]) -> bool:
+        """Re-keys a company the registry moved to another board (the same name under a new
+        ats_type/board_id), so a re-import updates its row instead of adding a second one and
+        leaving the old one behind, empty. It moves only when no row has the new key yet and
+        exactly one row carries the name under a key the registry no longer lists (``listed``),
+        so a company with two boards is never merged. The row keeps its id and history; the old
+        board's postings close on the next crawl, which no longer sees them. Returns whether a
+        row moved."""
+        if self.conn.execute(
+            "SELECT 1 FROM companies WHERE ats_type = ? AND board_id = ?",
+            (company.ats_type.value, company.board_id),
+        ).fetchone():
+            return False
+        unlisted = [
+            row["id"]
+            for row in self.conn.execute(
+                "SELECT id, ats_type, board_id FROM companies WHERE name = ?", (company.name,)
+            )
+            if (AtsType(row["ats_type"]), row["board_id"]) not in listed
+        ]
+        if len(unlisted) != 1:
+            return False
+        self.conn.execute(
+            "UPDATE companies SET ats_type = ?, board_id = ? WHERE id = ?",
+            (company.ats_type.value, company.board_id, unlisted[0]),
+        )
+        return True
+
     def deactivate_companies_except(self, keys: set[tuple[AtsType, str]]) -> int:
         """Sets active=0 for every currently-active company whose (ats_type, board_id) is not in
         ``keys``. Returns the number deactivated. History (jobs, evaluations) is untouched."""
