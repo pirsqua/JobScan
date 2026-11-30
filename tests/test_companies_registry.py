@@ -68,7 +68,7 @@ class TestRegistryImport:
         path = tmp_path / "companies.yaml"
         path.write_text(
             "- {name: Scored Co, ats_type: greenhouse, board_id: scored, culture_score: 7.5, culture_confidence: medium}\n"
-            "- {name: Unscored Co, ats_type: greenhouse, board_id: unscored, culture_score: null, culture_confidence: none}\n"
+            "- {name: Unscored Co, ats_type: greenhouse, board_id: unscored, culture_score: null, culture_confidence: none, culture_basis: 'unscored — no reviews'}\n"
             "- {name: Plain Co, ats_type: greenhouse, board_id: plain}\n",
             encoding="utf-8",
         )
@@ -78,10 +78,14 @@ class TestRegistryImport:
             7.5,
             "medium",
         )
-        assert by_name["Unscored Co"].culture_score is None
+        assert (by_name["Unscored Co"].culture_score, by_name["Unscored Co"].culture_basis) == (
+            None,
+            "unscored — no reviews",
+        )
         assert (
             by_name["Plain Co"].culture_score is None
             and by_name["Plain Co"].culture_confidence is None
+            and by_name["Plain Co"].culture_basis is None
         )
 
         path.write_text(

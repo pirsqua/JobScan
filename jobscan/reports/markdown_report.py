@@ -35,12 +35,15 @@ def _salary_line(job: JobPosting) -> str:
     return f"{lo} - {hi} / {job.salary_period or 'year'} (source: {job.salary_source.value})"
 
 
-def _culture_line(company: Company) -> list[str]:
-    """The registry's culture score for the employer, when it has one."""
-    if company.culture_score is None:
-        return []
-    confidence = f" ({company.culture_confidence} confidence)" if company.culture_confidence else ""
-    return [f"- Culture: {company.culture_score:g}/10{confidence}"]
+def _culture_line(company: Company) -> str:
+    """The registry's culture score for the employer or, with none, the registry's reason why
+    (its culture_basis, e.g. "unscored — no Glassdoor page"), so every role carries the line."""
+    if company.culture_score is not None:
+        confidence = (
+            f" ({company.culture_confidence} confidence)" if company.culture_confidence else ""
+        )
+        return f"- Culture: {company.culture_score:g}/10{confidence}"
+    return f"- Culture: {company.culture_basis or 'not checked yet'}"
 
 
 def _evidence_line(ev: Evaluation) -> str:
@@ -259,7 +262,7 @@ def _render_shortlist(
             "",
             _evidence_line(ev),
             f"- Salary: {_salary_line(job)}",
-            *_culture_line(company),
+            _culture_line(company),
             f"- Apply: {job.apply_url or job.posting_url or 'n/a'}",
             f"- Freshness: {_freshness(job)}",
         ]
@@ -314,7 +317,7 @@ def _render_attractive_stretches(rows: list[JobReportRow]) -> list[str]:
             "",
             _evidence_line(ev),
             f"- Salary: {_salary_line(job)}",
-            *_culture_line(company),
+            _culture_line(company),
             f"- Apply: {job.apply_url or job.posting_url or 'n/a'}",
             f"- Freshness: {_freshness(job)}",
             f"- Strong matching areas: {'; '.join(ev.required_matches) if ev.required_matches else '(none noted)'}",

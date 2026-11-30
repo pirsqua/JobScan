@@ -17,6 +17,7 @@ def _job_dict(row) -> dict:
         "company_domain": company.domain,
         "company_culture_score": company.culture_score,
         "company_culture_confidence": company.culture_confidence,
+        "company_culture_basis": company.culture_basis,
         "title": job.title,
         "applied_on": row.applied_on.isoformat() if row.applied_on else None,
         "location_raw": job.location_raw,

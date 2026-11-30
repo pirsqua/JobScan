@@ -11,6 +11,7 @@
   active: true
   culture_score: 7.5
   culture_confidence: medium
+  culture_basis: "Engineering reviews from the last two years, and what they say about hours and management."
   fit_lanes: [python, apis]
   remote_signal: remote_first
   compensation_signal: verified_170k_path

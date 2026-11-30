@@ -88,6 +88,7 @@ def _row_to_company(row: dict) -> Company:
         applied=applied,
         culture_score=culture_score,
         culture_confidence=str(row.get("culture_confidence") or "").strip() or None,
+        culture_basis=str(row.get("culture_basis") or "").strip() or None,
     )
 
 
