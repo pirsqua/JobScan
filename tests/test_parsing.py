@@ -283,6 +283,22 @@ class TestLocationParsing:
         assert scope == RemoteScope.ONSITE
         assert "never mentions remote" in note
 
+    @pytest.mark.parametrize(
+        "location", ["USA", "United States", "U.S.", " united states of america "]
+    )
+    def test_country_only_location_is_deferred_not_onsite(self, location):
+        # Observed live (Seesaw, Greenhouse): location "USA", a home-office stipend, and no word
+        # "remote" anywhere. A bare country ties the role to no office, so the LLM decides.
+        scope, note = normalize_location(
+            location, "Benefits include a Home Office Setup Stipend.", None
+        )
+        assert scope == RemoteScope.UNKNOWN
+        assert "only the country" in note
+
+    def test_country_only_location_still_follows_a_structured_onsite_label(self):
+        scope, _ = normalize_location("United States", "Build services.", WorkplaceType.ONSITE)
+        assert scope == RemoteScope.ONSITE
+
     def test_empty_posting_with_no_remote_signal_is_onsite(self):
         scope, _ = normalize_location("", None, None)
         assert scope == RemoteScope.ONSITE

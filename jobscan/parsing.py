@@ -214,6 +214,10 @@ _REMOTE_MENTION_RE = re.compile(
     r"\bremote(ly)?\b|\bwork(ing)? from (home|anywhere)\b|\btelecommut", re.IGNORECASE
 )
 _HYBRID_RE = re.compile(r"\bhybrid\b", re.IGNORECASE)
+# A location field that is the country and nothing else: no city, state or office to tie it to.
+_COUNTRY_ONLY_US_RE = re.compile(
+    r"^\s*(?:us|usa|u\.s\.(?:a\.)?|united states(?: of america)?)\s*$", re.IGNORECASE
+)
 # Deliberately excludes generic "on-site" mentions inside benefits blurbs by requiring the word
 # to appear where a location would (raw location field, or immediately near "only"/"required").
 _ONSITE_LOCATION_RE = re.compile(r"\bon-?site\b", re.IGNORECASE)
@@ -418,6 +422,15 @@ def normalize_location(
 
     if _ONSITE_LOCATION_RE.search(location):
         return RemoteScope.ONSITE, "location field says on-site"
+
+    if _COUNTRY_ONLY_US_RE.match(location):
+        # Observed (Seesaw, Greenhouse): "USA" as the whole location, a home-office stipend and
+        # no "remote" anywhere — how some remote-first boards label remote roles. A bare country
+        # ties the role to no office, so it isn't a fact to reject on; the LLM reads the posting.
+        return (
+            RemoteScope.UNKNOWN,
+            f"location field names only the country ('{location.strip()}') — deferred to LLM",
+        )
 
     if not _REMOTE_MENTION_RE.search(text_blob):
         return RemoteScope.ONSITE, "posting never mentions remote work in its location or text"
