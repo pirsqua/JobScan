@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -68,7 +69,7 @@ class TestRegistryImport:
         path = tmp_path / "companies.yaml"
         path.write_text(
             "- {name: Scored Co, ats_type: greenhouse, board_id: scored, culture_score: 7.5, culture_confidence: medium}\n"
-            "- {name: Unscored Co, ats_type: greenhouse, board_id: unscored, culture_score: null, culture_confidence: none, culture_basis: 'unscored — no reviews'}\n"
+            "- {name: Unscored Co, ats_type: greenhouse, board_id: unscored, culture_score: null, culture_confidence: none, culture_basis: 'unscored — no reviews', culture_checked: 2026-11-25}\n"
             "- {name: Plain Co, ats_type: greenhouse, board_id: plain}\n",
             encoding="utf-8",
         )
@@ -78,14 +79,17 @@ class TestRegistryImport:
             7.5,
             "medium",
         )
-        assert (by_name["Unscored Co"].culture_score, by_name["Unscored Co"].culture_basis) == (
+        unscored = by_name["Unscored Co"]
+        assert (unscored.culture_score, unscored.culture_basis, unscored.culture_checked) == (
             None,
             "unscored — no reviews",
+            date(2026, 11, 25),
         )
         assert (
             by_name["Plain Co"].culture_score is None
             and by_name["Plain Co"].culture_confidence is None
             and by_name["Plain Co"].culture_basis is None
+            and by_name["Plain Co"].culture_checked is None
         )
 
         path.write_text(
@@ -104,6 +108,21 @@ class TestRegistryImport:
             encoding="utf-8",
         )
         with pytest.raises(RegistryImportError, match="culture_score"):
+            parse_registry_file(path)
+
+    def test_culture_checked_reads_a_quoted_date_and_rejects_anything_else(self, tmp_path: Path):
+        path = tmp_path / "companies.yaml"
+        path.write_text(
+            "- {name: Quoted Co, ats_type: greenhouse, board_id: quoted, culture_checked: '2026-11-25'}\n",
+            encoding="utf-8",
+        )
+        assert parse_registry_file(path)[0].culture_checked == date(2026, 11, 25)
+
+        path.write_text(
+            "- {name: Bad Co, ats_type: greenhouse, board_id: bad, culture_checked: last week}\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(RegistryImportError, match="culture_checked"):
             parse_registry_file(path)
 
     def test_reimport_updates_rather_than_duplicates(self, tmp_path: Path, db: Database):

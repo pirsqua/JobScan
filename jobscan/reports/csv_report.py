@@ -12,6 +12,7 @@ FIELDS = [
     "culture_score",
     "culture_confidence",
     "culture_basis",
+    "culture_checked",
     "title",
     "applied_on",
     "verdict",
@@ -66,6 +67,9 @@ def write_csv_report(data: ReportData, path: Path) -> None:
                     "culture_score": company.culture_score,
                     "culture_confidence": company.culture_confidence or "",
                     "culture_basis": company.culture_basis or "",
+                    "culture_checked": company.culture_checked.isoformat()
+                    if company.culture_checked
+                    else "",
                     "title": job.title,
                     "applied_on": row.applied_on.isoformat() if row.applied_on else "",
                     "verdict": ev.verdict.value,

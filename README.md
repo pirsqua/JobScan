@@ -304,16 +304,18 @@ Your registry file (`jobscan_companies.yaml` in your data folder; start from
 `data/companies.example.yaml`) lists the companies to search. Code reads `name`, `domain`,
 `careers_url`, `ats_type`, `board_id`, `classification`, `active`, `applied` (a label shown by
 `companies list`; individual applications go in the applications file), `culture_score`,
-`culture_confidence` and `culture_basis`, `discovery_source` and `notes`; the rest (`fit_lanes`,
-`remote_signal`, `compensation_signal`, `evidence_level`) is research metadata for you.
+`culture_confidence`, `culture_basis` and `culture_checked`, `discovery_source` and `notes`; the
+rest (`fit_lanes`, `remote_signal`, `compensation_signal`, `evidence_level`) is research metadata
+for you.
 
 JobScan doesn't judge employer culture. Each company's `notes` carry dated evidence instead —
 recent engineering-review scores, layoffs, remote policy, what its postings actually ask for. An
 optional `culture_score` (0–10, your own grade of that evidence), `culture_confidence` (how much
-evidence is behind it) and `culture_basis` (the evidence it rests on) go into the reports. Every
-role in the Markdown report gets a culture line: the score, or else the `culture_basis`, so for an
-unscored company write there why ("unscored — no Glassdoor page"); a company with neither reads
-"not checked yet". No code filters or ranks on them. What decides whether a company is searched is `active`: set it to `false`, with
+evidence is behind it), `culture_basis` (the evidence it rests on; for an unscored company, why
+there's no score, e.g. "unscored — no Glassdoor page") and `culture_checked` (YYYY-MM-DD) go into
+the reports. In the Markdown report each role's culture line gives the score, or "unscored", and
+links to the employer's entry in the Culture section, which lists every shortlisted employer once
+with its basis — or "not checked yet". No code filters or ranks on them. What decides whether a company is searched is `active`: set it to `false`, with
 the reason in `notes`, for a company whose culture falls below your bar, that posts no remote
 roles in your stack, or that has no crawlable board. Keep the row rather than deleting it, so
 later research doesn't add the company again.

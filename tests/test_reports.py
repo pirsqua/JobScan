@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from jobscan.db import Database
 from jobscan.evaluate import evaluate_all
@@ -51,38 +51,61 @@ class TestReports:
         assert csv_path.exists()
         assert "Acme Corp" in csv_path.read_text(encoding="utf-8")
 
-    def test_every_role_carries_a_culture_line_with_a_score_or_the_reason_for_none(
+    def test_each_role_links_its_culture_grade_to_one_entry_per_employer(
         self, db: Database, settings
     ):
-        company = seed_company(db, "Acme Corp")
-        seed_job(db, settings, company)
+        acme = seed_company(db, "acme corp")
+        seed_job(db, settings, acme)
         evaluate_all(db, settings, client=strong_match_client())
-        assert "- Culture: not checked yet" in render_markdown(assemble_report_data(db, settings))
+        seed_job(db, settings, acme, "2", "Senior Platform Engineer")
+        evaluate_all(db, settings, client=strong_match_client())
+        beta = seed_company(db, "Beta Labs")
+        seed_job(db, settings, beta, "3", "Backend Engineer")  # an id of its own: its URL is too
+        evaluate_all(db, settings, client=strong_match_client())
 
-        company.culture_confidence = "none"
-        company.culture_basis = "unscored — no Glassdoor page"
-        db.upsert_company(company)
-        assert "- Culture: unscored — no Glassdoor page\n" in render_markdown(
-            assemble_report_data(db, settings)
-        )
-
-        company.culture_score, company.culture_confidence = 7.5, "medium"
-        company.culture_basis = "good — GD 4.2/75% (29)"
-        db.upsert_company(company)
+        acme.culture_score, acme.culture_confidence = 7.5, "medium"
+        acme.culture_basis, acme.culture_checked = "good — GD 4.2/75% (29)", date(2026, 11, 25)
+        db.upsert_company(acme)
         data = assemble_report_data(db, settings)
-        assert "- Culture: 7.5/10 (medium confidence)\n" in render_markdown(data)
-        best = build_json_report(data)["best_bets"][0]
+        markdown = render_markdown(data)
+
+        acme_line = f"- Culture: 7.5/10 (medium confidence) — [why](#culture-{acme.id})\n"
+        assert markdown.count(acme_line) == 2
+        assert markdown.count(f"- Culture: unscored — [why](#culture-{beta.id})\n") == 1
+        culture = markdown.split("\n## Culture\n")[1].split("\n## ")[0]
+        assert [line for line in culture.splitlines() if line.startswith("- ")] == [
+            (
+                f'- <a id="culture-{acme.id}"></a>**acme corp** (7.5/10, medium confidence; '
+                "checked 2026-11-25): good — GD 4.2/75% (29)"
+            ),
+            f'- <a id="culture-{beta.id}"></a>**Beta Labs**: not checked yet',
+        ]
+
+        beta.culture_confidence, beta.culture_checked = "none", date(2026, 11, 27)
+        beta.culture_basis = "unscored — no Glassdoor page"
+        db.upsert_company(beta)
+        assert (
+            f'- <a id="culture-{beta.id}"></a>**Beta Labs** (checked 2026-11-27): '
+            "unscored — no Glassdoor page\n"
+        ) in render_markdown(assemble_report_data(db, settings))
+
+        best = next(r for r in build_json_report(data)["best_bets"] if r["company"] == "acme corp")
         assert (
             best["company_culture_score"],
             best["company_culture_confidence"],
             best["company_culture_basis"],
-        ) == (7.5, "medium", "good — GD 4.2/75% (29)")
+            best["company_culture_checked"],
+        ) == (7.5, "medium", "good — GD 4.2/75% (29)", "2026-11-25")
         csv_path = settings.output_dir / "report.csv"
         write_csv_report(data, csv_path)
-        header, first = csv_path.read_text(encoding="utf-8").splitlines()[:2]
+        header, *rows = csv_path.read_text(encoding="utf-8").splitlines()
         assert header.startswith(
-            "company,culture_score,culture_confidence,culture_basis,"
-        ) and first.startswith("Acme Corp,7.5,medium,good — GD 4.2/75% (29),")
+            "company,culture_score,culture_confidence,culture_basis,culture_checked,"
+        )
+        assert any(
+            row.startswith("acme corp,7.5,medium,good — GD 4.2/75% (29),2026-11-25,")
+            for row in rows
+        )
 
     def test_pool_is_partitioned_and_kept_apart_from_the_latest_run(self, db: Database, settings):
         company = seed_company(db, "Acme Corp")

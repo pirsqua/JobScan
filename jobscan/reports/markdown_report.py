@@ -1,5 +1,6 @@
 """Markdown report: run statistics, the candidate's applications and where each stands, Best Bets,
-Growth Bets, Attractive Stretches, and a summary of what was rejected or left unverified.
+Growth Bets, Attractive Stretches, each shortlisted employer's culture grade and what it rests on,
+and a summary of what was rejected or left unverified.
 Roles already applied to are listed under Applications, not in the shortlist, and starred (★)
 wherever else they appear."""
 
@@ -35,15 +36,58 @@ def _salary_line(job: JobPosting) -> str:
     return f"{lo} - {hi} / {job.salary_period or 'year'} (source: {job.salary_source.value})"
 
 
+def _culture_anchor(company: Company) -> str:
+    return f"culture-{company.id}"
+
+
 def _culture_line(company: Company) -> str:
-    """The registry's culture score for the employer or, with none, the registry's reason why
-    (its culture_basis, e.g. "unscored — no Glassdoor page"), so every role carries the line."""
+    """The employer's culture score, or "unscored", linked to its entry in the Culture section,
+    which says what the score rests on or why there is none."""
     if company.culture_score is not None:
         confidence = (
             f" ({company.culture_confidence} confidence)" if company.culture_confidence else ""
         )
-        return f"- Culture: {company.culture_score:g}/10{confidence}"
-    return f"- Culture: {company.culture_basis or 'not checked yet'}"
+        grade = f"{company.culture_score:g}/10{confidence}"
+    else:
+        grade = "unscored"
+    return f"- Culture: {grade} — [why](#{_culture_anchor(company)})"
+
+
+def _render_culture(data: ReportData) -> list[str]:
+    """One entry per employer with a shortlisted role, A to Z: its grade and the evidence behind
+    it, written once however many of its roles are listed (one employer once had 12)."""
+    lines = [
+        "",
+        "## Culture",
+        "",
+        (
+            "_Your registry's culture grade for each employer above, when it was checked, and what "
+            "it rests on — or why there's no score._"
+        ),
+        "",
+    ]
+    companies = {
+        row.company.id: row.company
+        for row in data.best_bets + data.growth_bets + data.attractive_stretches
+    }
+    if not companies:
+        lines.append("_None._")
+        return lines
+    for company in sorted(companies.values(), key=lambda c: c.name.casefold()):
+        facts = []
+        if company.culture_score is not None:
+            confidence = (
+                f", {company.culture_confidence} confidence" if company.culture_confidence else ""
+            )
+            facts.append(f"{company.culture_score:g}/10{confidence}")
+        if company.culture_checked:
+            facts.append(f"checked {company.culture_checked.isoformat()}")
+        head = f"**{company.name}**" + (f" ({'; '.join(facts)})" if facts else "")
+        basis = company.culture_basis or (
+            "no basis recorded" if company.culture_score is not None else "not checked yet"
+        )
+        lines.append(f'- <a id="{_culture_anchor(company)}"></a>{head}: {basis}')
+    return lines
 
 
 def _evidence_line(ev: Evaluation) -> str:
@@ -395,6 +439,7 @@ def render_markdown(data: ReportData) -> str:
         "None right now.",
     )
     lines += _render_attractive_stretches(data.attractive_stretches)
+    lines += _render_culture(data)
     lines += _render_rejected_or_unverified(data)
     return "\n".join(lines) + "\n"
 

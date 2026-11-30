@@ -4,6 +4,7 @@ touching Python code."""
 from __future__ import annotations
 
 import csv
+from datetime import date, datetime
 from pathlib import Path
 
 import yaml
@@ -89,7 +90,25 @@ def _row_to_company(row: dict) -> Company:
         culture_score=culture_score,
         culture_confidence=str(row.get("culture_confidence") or "").strip() or None,
         culture_basis=str(row.get("culture_basis") or "").strip() or None,
+        culture_checked=_culture_checked(row),
     )
+
+
+def _culture_checked(row: dict) -> date | None:
+    """YAML reads an unquoted 2026-11-25 as a date; CSV, and a quoted YAML value, as text."""
+    raw = row.get("culture_checked")
+    if isinstance(raw, datetime):
+        return raw.date()
+    if isinstance(raw, date):
+        return raw
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        return date.fromisoformat(str(raw).strip())
+    except ValueError as exc:
+        raise RegistryImportError(
+            f"culture_checked '{raw}' for company '{row.get('name')}' is not a YYYY-MM-DD date"
+        ) from exc
 
 
 def parse_registry_file(path: Path) -> list[Company]:

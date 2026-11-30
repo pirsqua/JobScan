@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Self
 
@@ -207,6 +207,10 @@ def _parse_dt(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
 
+def _date(value: date | None) -> str | None:
+    return value.isoformat() if value else None
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -242,6 +246,7 @@ class Database:
         self._add_column_if_missing("companies", "culture_score", "REAL")
         self._add_column_if_missing("companies", "culture_confidence", "TEXT")
         self._add_column_if_missing("companies", "culture_basis", "TEXT")
+        self._add_column_if_missing("companies", "culture_checked", "TEXT")
         self._add_column_if_missing("jobs", "workplace_type", "TEXT")
         self._add_column_if_missing("evaluations", "rubric_version", "TEXT")
         self._add_column_if_missing("evaluations", "working_hours_quote", "TEXT")
@@ -368,7 +373,7 @@ class Database:
             if should_update_classification:
                 self.conn.execute(
                     """UPDATE companies SET name=?, domain=?, careers_url=?, active=?, applied=?,
-                       culture_score=?, culture_confidence=?, culture_basis=?,
+                       culture_score=?, culture_confidence=?, culture_basis=?, culture_checked=?,
                        discovery_source=COALESCE(?, discovery_source), notes=COALESCE(?, notes),
                        classification=?, classification_source=?,
                        classification_confidence=COALESCE(?, classification_confidence),
@@ -383,6 +388,7 @@ class Database:
                         company.culture_score,
                         company.culture_confidence,
                         company.culture_basis,
+                        _date(company.culture_checked),
                         company.discovery_source,
                         company.notes,
                         company.classification.value,
@@ -395,7 +401,7 @@ class Database:
             else:
                 self.conn.execute(
                     """UPDATE companies SET name=?, domain=?, careers_url=?, active=?, applied=?,
-                       culture_score=?, culture_confidence=?, culture_basis=?,
+                       culture_score=?, culture_confidence=?, culture_basis=?, culture_checked=?,
                        discovery_source=COALESCE(?, discovery_source), notes=COALESCE(?, notes)
                        WHERE id=?""",
                     (
@@ -407,6 +413,7 @@ class Database:
                         company.culture_score,
                         company.culture_confidence,
                         company.culture_basis,
+                        _date(company.culture_checked),
                         company.discovery_source,
                         company.notes,
                         company_id,
@@ -419,8 +426,8 @@ class Database:
                (name, domain, careers_url, ats_type, board_id, classification,
                 classification_source, classification_confidence, classification_evidence,
                 active, last_crawled_at, discovery_source, notes, applied, culture_score, culture_confidence,
-                culture_basis)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                culture_basis, culture_checked)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 company.name,
                 company.domain,
@@ -439,6 +446,7 @@ class Database:
                 company.culture_score,
                 company.culture_confidence,
                 company.culture_basis,
+                _date(company.culture_checked),
             ),
         )
         return cur.lastrowid
@@ -465,6 +473,9 @@ class Database:
             culture_score=row["culture_score"],
             culture_confidence=row["culture_confidence"],
             culture_basis=row["culture_basis"],
+            culture_checked=date.fromisoformat(row["culture_checked"])
+            if row["culture_checked"]
+            else None,
         )
 
     def get_company(self, company_id: int) -> Company | None:

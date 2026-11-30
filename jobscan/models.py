@@ -7,7 +7,7 @@ explicit mapping instead of hiding schema decisions behind a framework.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
@@ -278,12 +278,13 @@ class Company:
     # what the registry's own fit/culture heuristics say about it.
     applied: bool = False
     # The candidate's own researched grade of the employer's culture (0-10), how much evidence is
-    # behind it, and what that evidence was — or, unscored, why there's no score. From the
-    # registry; shown in the report beside each role. No code filters or ranks on it — JobScan
+    # behind it, what that evidence was — or, unscored, why there's no score — and when it was
+    # checked. From the registry; shown in the reports. No code filters or ranks on it — JobScan
     # doesn't judge culture itself.
     culture_score: float | None = None
     culture_confidence: str | None = None
     culture_basis: str | None = None
+    culture_checked: date | None = None
 
 
 @dataclass
