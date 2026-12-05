@@ -12,7 +12,7 @@ from jobscan.cli import main
 from jobscan.models import AtsType
 from jobscan.probe import probe_board
 
-BOARD = "https://boards-api.greenhouse.io/v1/boards/tyrell/jobs"
+BOARD = "https://boards-api.greenhouse.io/v1/boards/vandelay/jobs"
 
 
 def job(job_id, title, location, content):
@@ -20,7 +20,7 @@ def job(job_id, title, location, content):
         "id": job_id,
         "title": title,
         "location": {"name": location},
-        "absolute_url": f"https://tyrell.example/jobs/{job_id}",
+        "absolute_url": f"https://vandelay.example/jobs/{job_id}",
         "content": content,
         "metadata": [],
         "departments": [],
@@ -52,7 +52,7 @@ def test_probe_reports_what_would_reach_evaluation(settings):
         )
     )
     with httpx.Client() as client:
-        result = probe_board(settings, AtsType.GREENHOUSE, "tyrell", client)
+        result = probe_board(settings, AtsType.GREENHOUSE, "vandelay", client)
 
     assert (result.postings, result.engineering) == (3, 2)
     assert [j.title for j in result.passing] == ["Senior Software Engineer"]
@@ -63,9 +63,9 @@ def test_probe_reports_what_would_reach_evaluation(settings):
 def test_probe_surfaces_a_board_that_cannot_be_fetched(settings):
     respx.get(BOARD).mock(return_value=httpx.Response(404))
     with httpx.Client() as client, pytest.raises(AdapterError):
-        probe_board(settings, AtsType.GREENHOUSE, "tyrell", client)
+        probe_board(settings, AtsType.GREENHOUSE, "vandelay", client)
 
 
 def test_cli_rejects_an_ats_without_an_adapter(capsys):
-    assert main(["companies", "probe", "taleo", "tyrell"]) == 1
+    assert main(["companies", "probe", "taleo", "vandelay"]) == 1
     assert "No adapter for taleo" in capsys.readouterr().err

@@ -40,7 +40,7 @@ class TestRetryTransport:
             waits=waits,
         )
 
-        response = client.get("https://boards.tyrell.example/jobs")
+        response = client.get("https://boards.vandelay.example/jobs")
 
         assert (response.status_code, response.text) == (200, "ok")
         assert len(received) == 2
@@ -53,7 +53,7 @@ class TestRetryTransport:
             httpx.Response(503, headers={"Retry-After": soon}), httpx.Response(200), waits=waits
         )
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == 200
+        assert client.get("https://boards.vandelay.example/jobs").status_code == 200
         assert 3 < waits[0] <= 5
 
     def test_without_retry_after_it_backs_off_with_jitter(self):
@@ -62,7 +62,7 @@ class TestRetryTransport:
             httpx.Response(502), httpx.Response(500), httpx.Response(200), waits=waits
         )
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == 200
+        assert client.get("https://boards.vandelay.example/jobs").status_code == 200
         assert len(received) == 3
         assert BACKOFF_SECONDS[0] <= waits[0] <= BACKOFF_SECONDS[0] * 1.5
         assert BACKOFF_SECONDS[1] <= waits[1] <= BACKOFF_SECONDS[1] * 1.5
@@ -72,7 +72,7 @@ class TestRetryTransport:
             httpx.Response(503), httpx.Response(503), httpx.Response(503)
         )
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == 503
+        assert client.get("https://boards.vandelay.example/jobs").status_code == 503
         assert len(received) == 3
 
     def test_a_long_retry_after_is_not_waited_on(self):
@@ -83,7 +83,7 @@ class TestRetryTransport:
             waits=waits,
         )
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == 429
+        assert client.get("https://boards.vandelay.example/jobs").status_code == 429
         assert len(received) == 1
         assert waits == []
 
@@ -95,7 +95,7 @@ class TestRetryTransport:
             httpx.Response(status, headers={"cf-mitigated": "challenge"}), waits=waits
         )
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == status
+        assert client.get("https://boards.vandelay.example/jobs").status_code == status
         assert len(received) == 1
         assert waits == []
 
@@ -104,27 +104,27 @@ class TestRetryTransport:
         # Moved Workday boards and removed board IDs were 78 of the first 83 board failures.
         client, received = client_answering(httpx.Response(status))
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == status
+        assert client.get("https://boards.vandelay.example/jobs").status_code == status
         assert len(received) == 1
 
     def test_a_timeout_is_retried(self):
         client, received = client_answering(httpx.ReadTimeout("timed out"), httpx.Response(200))
 
-        assert client.get("https://boards.tyrell.example/jobs").status_code == 200
+        assert client.get("https://boards.vandelay.example/jobs").status_code == 200
         assert len(received) == 2
 
     def test_a_dropped_connection_on_every_attempt_is_raised(self):
         client, received = client_answering(*[httpx.ConnectError("refused")] * 3)
 
         with pytest.raises(httpx.ConnectError):
-            client.get("https://boards.tyrell.example/jobs")
+            client.get("https://boards.vandelay.example/jobs")
         assert len(received) == 3
 
     def test_a_post_search_is_resent_with_its_body(self):
         # Workable and Workday list their jobs through POSTed searches, which are reads.
         client, received = client_answering(httpx.Response(429), httpx.Response(200))
 
-        client.post("https://boards.tyrell.example/search", json={"token": "page-2"})
+        client.post("https://boards.vandelay.example/search", json={"token": "page-2"})
 
         assert [r.method for r in received] == ["POST", "POST"]
         assert received[0].content == received[1].content == b'{"token":"page-2"}'

@@ -21,12 +21,12 @@ metadata block (identified by its "Job ID" field, rather than by a CSS class tha
 portal-specific) and one or more rich-text sections making up the actual description.
 
 ``board_id`` encodes "{host}/{locale}/{portal path}" (e.g.
-"jobs.tyrell.example/en_US/externaljobs") — unlike Workday, a single host+path prefix is enough to
+"jobs.vandelay.example/en_US/externaljobs") — unlike Workday, a single host+path prefix is enough to
 build every URL this adapter needs.
 
 ``board_id`` may also carry a query string of the portal's own search filters, forwarded verbatim
 on every list request so the server does the narrowing (e.g.
-"jobs.tyrell.example/en_US/externaljobs?42386[]=812209&42389[]=102127"). Field and option ids are
+"jobs.vandelay.example/en_US/externaljobs?42386[]=812209&42389[]=102127"). Field and option ids are
 opaque, tenant-specific values read from that portal's search form (its autocomplete options come
 from ``POST {portal}/_wizardPortalDatasetSingleColumnOptionsSearchApi``), so they live in the
 registry, not here. Confirmed live: these filters work as plain stateless GET parameters,

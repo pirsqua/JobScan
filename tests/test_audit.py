@@ -26,7 +26,7 @@ class TestBuildAuditRows:
         rows = build_audit_rows(db)
 
         assert len(rows) == 1
-        assert rows[0].company == "Tyrell"
+        assert rows[0].company == "Vandelay"
         assert rows[0].stage == "factual_filter"
         assert rows[0].reason == "salary_below_min"
 
@@ -114,7 +114,7 @@ class TestWriteAuditCsv:
 
         content = path.read_text(encoding="utf-8")
         assert "company,title,posting_url,stage,reason,detail" in content
-        assert "Tyrell" in content
+        assert "Vandelay" in content
         assert "salary_below_min" in content
 
 
@@ -142,12 +142,12 @@ class TestWriteAuditMarkdown:
 
         content = path.read_text(encoding="utf-8")
         assert "Total filtered postings: 1" in content
-        assert "| Tyrell |" in content
+        assert "| Vandelay |" in content
         assert "[posting](" in content
 
     def test_long_detail_is_truncated(self, tmp_path: Path):
         row = AuditRow(
-            company="Tyrell",
+            company="Vandelay",
             title="Engineer",
             posting_url=None,
             stage="llm_reject",
@@ -163,7 +163,7 @@ class TestWriteAuditMarkdown:
 
     def test_pipe_and_newline_in_detail_are_escaped(self, tmp_path: Path):
         row = AuditRow(
-            company="Tyrell",
+            company="Vandelay",
             title="Engineer",
             posting_url=None,
             stage="llm_reject",
@@ -178,7 +178,7 @@ class TestWriteAuditMarkdown:
 
     def test_no_link_when_posting_url_missing(self, tmp_path: Path):
         row = AuditRow(
-            company="Tyrell",
+            company="Vandelay",
             title="Engineer",
             posting_url=None,
             stage="factual_filter",
@@ -189,4 +189,4 @@ class TestWriteAuditMarkdown:
         write_audit_markdown([row], path)
 
         content = path.read_text(encoding="utf-8")
-        assert "| Tyrell | Engineer | factual_filter | no_salary_published |  |  |" in content
+        assert "| Vandelay | Engineer | factual_filter | no_salary_published |  |  |" in content

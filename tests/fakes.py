@@ -198,7 +198,7 @@ def strong_match_client() -> AnthropicClient:
 
 def seed_company(
     db: Database,
-    name: str = "Tyrell",
+    name: str = "Vandelay",
     classification: CompanyClassification = CompanyClassification.PRODUCT,
     board_id: str | None = None,
 ) -> Company:
@@ -246,8 +246,8 @@ def seed_job(
         employment_type_raw="Full-time",
         description_html=f"<p>{description}</p>{salary_line}",
         description_text=None,
-        posting_url=f"https://tyrell.example/jobs/{source_job_id}",
-        apply_url=f"https://tyrell.example/jobs/{source_job_id}/apply",
+        posting_url=f"https://vandelay.example/jobs/{source_job_id}",
+        apply_url=f"https://vandelay.example/jobs/{source_job_id}/apply",
     )
     job_id, _, _ = db.upsert_job(normalize_posting(raw, company, settings))
     return db.get_job(job_id)

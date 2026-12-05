@@ -49,8 +49,8 @@ def make_job() -> JobPosting:
         description_text="We build our own SaaS platform using C# and Azure.",
         description_html=None,
         description_hash="hash1",
-        posting_url="https://tyrell.example/1",
-        apply_url="https://tyrell.example/1/apply",
+        posting_url="https://vandelay.example/1",
+        apply_url="https://vandelay.example/1/apply",
         department="Engineering",
         published_at=NOW,
         first_seen_at=NOW,
@@ -66,11 +66,11 @@ def make_job() -> JobPosting:
 def make_company() -> Company:
     return Company(
         id=1,
-        name="Tyrell Corporation",
-        domain="tyrell.example",
+        name="Vandelay Industries",
+        domain="vandelay.example",
         careers_url=None,
         ats_type=AtsType.GREENHOUSE,
-        board_id="tyrell",
+        board_id="vandelay",
     )
 
 
@@ -383,8 +383,8 @@ class TestCompanyClassification:
         client = AnthropicClient(api_key=None, model="test-model", client=sdk)
         result, in_tok, _out_tok, cache_write_tok, cache_read_tok = classify_company(
             client,
-            "Tyrell Corporation",
-            "tyrell.example",
+            "Vandelay Industries",
+            "vandelay.example",
             "We build tools for developers.",
             "Join our engineering team.",
         )
@@ -407,11 +407,11 @@ class TestCompanyClassification:
         )
         client = AnthropicClient(api_key=None, model="test-model", client=sdk)
         with pytest.raises(LlmCallError):
-            classify_company(client, "Tyrell Corporation", "tyrell.example", "", "")
+            classify_company(client, "Vandelay Industries", "vandelay.example", "", "")
 
     @respx.mock
     def test_homepage_text_is_the_visible_copy_without_scripts_navigation_or_footer(self):
-        respx.get("https://tyrell.example/").mock(
+        respx.get("https://vandelay.example/").mock(
             return_value=httpx.Response(
                 200,
                 text=(
@@ -420,7 +420,9 @@ class TestCompanyClassification:
             )
         )
         with httpx.Client() as client:
-            assert fetch_homepage_text(client, "tyrell.example") == "We build tools for developers."
+            assert (
+                fetch_homepage_text(client, "vandelay.example") == "We build tools for developers."
+            )
             assert fetch_homepage_text(client, None) == ""
 
 

@@ -53,12 +53,12 @@ A shortlist entry in the Markdown report looks like this (a fictional posting, j
 example profile):
 
 ```markdown
-### Vandelay Industries — Senior Backend Engineer, Integrations (strong_match, at_level, confidence 0.80)
+### Tyrell Corporation — Senior Backend Engineer, Integrations (strong_match, at_level, confidence 0.80)
 
 - Evidence: nothing required missing; 0 of 3 central requirements met by transfer, 3 shown directly; 86% coverage
 - Salary: $175,000 - $210,000 / year (source: structured)
 - Culture: 7.5/10 (medium confidence)
-- Apply: https://jobs.vandelay.example/senior-backend-engineer
+- Apply: https://jobs.tyrell.example/senior-backend-engineer
 - Freshness: published 2026-09-30; first seen 2026-10-02
 - Day to day: Building and running the Python services behind carrier and customer integrations —
   REST and event-driven APIs on AWS, with an on-call rotation for them

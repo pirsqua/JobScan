@@ -11,7 +11,7 @@ from jobscan.models import AtsType, CompanyClassification, RawPosting
 from jobscan.normalize import normalize_posting
 
 CSV_CONTENT = """name,domain,careers_url,ats_type,board_id,classification,discovery_source,notes
-Tyrell Corporation,tyrell.example,https://tyrell.example/careers,greenhouse,tyrell,product,manual,Known good employer
+Vandelay Industries,vandelay.example,https://vandelay.example/careers,greenhouse,vandelay,product,manual,Known good employer
 Staffco,staffco.example,https://staffco.example/careers,lever,staffco,consulting,manual,Confirmed staffing agency
 """
 
@@ -36,7 +36,7 @@ class TestRegistryImport:
         assert total == 2
         assert deactivated == 0
         companies = {c.board_id: c for c in db.list_companies(active_only=False)}
-        assert companies["tyrell"].ats_type == AtsType.GREENHOUSE
+        assert companies["vandelay"].ats_type == AtsType.GREENHOUSE
         assert companies["staffco"].classification == CompanyClassification.CONSULTING
 
     def test_yaml_import(self, tmp_path: Path, db: Database):
@@ -140,8 +140,8 @@ class TestRegistryImport:
         path = tmp_path / "companies.csv"
         path.write_text(CSV_CONTENT, encoding="utf-8")
         import_registry(db, path)
-        tyrell = next(
-            c for c in db.list_companies(active_only=False) if c.name == "Tyrell Corporation"
+        vandelay = next(
+            c for c in db.list_companies(active_only=False) if c.name == "Vandelay Industries"
         )
         db.upsert_job(
             normalize_posting(
@@ -152,37 +152,41 @@ class TestRegistryImport:
                     employment_type_raw="Full-time",
                     description_html="<p>Build APIs.</p>",
                     description_text=None,
-                    posting_url="https://tyrell.example/1",
+                    posting_url="https://vandelay.example/1",
                     apply_url=None,
                 ),
-                tyrell,
+                vandelay,
                 settings,
             )
         )
 
         path.write_text(
-            CSV_CONTENT.replace("greenhouse,tyrell", "ashby,tyrell-co"), encoding="utf-8"
+            CSV_CONTENT.replace("greenhouse,vandelay", "ashby,vandelay-co"), encoding="utf-8"
         )
         _, total, _ = import_registry(db, path)
 
         assert total == 2
         moved = next(
-            c for c in db.list_companies(active_only=False) if c.name == "Tyrell Corporation"
+            c for c in db.list_companies(active_only=False) if c.name == "Vandelay Industries"
         )
-        assert (moved.id, moved.ats_type, moved.board_id) == (tyrell.id, AtsType.ASHBY, "tyrell-co")
+        assert (moved.id, moved.ats_type, moved.board_id) == (
+            vandelay.id,
+            AtsType.ASHBY,
+            "vandelay-co",
+        )
         assert db.count_jobs() == 1  # its history stays with it
 
     def test_a_company_with_two_boards_keeps_both_rows(self, tmp_path: Path, db: Database):
         path = tmp_path / "companies.csv"
         path.write_text(
-            "name,ats_type,board_id\nTyrell Corporation,greenhouse,tyrell\n", encoding="utf-8"
+            "name,ats_type,board_id\nVandelay Industries,greenhouse,vandelay\n", encoding="utf-8"
         )
         import_registry(db, path)
 
         path.write_text(
             "name,ats_type,board_id\n"
-            "Tyrell Corporation,greenhouse,tyrell\n"
-            "Tyrell Corporation,workday,tyrell/wd1/Tyrell\n",
+            "Vandelay Industries,greenhouse,vandelay\n"
+            "Vandelay Industries,workday,vandelay/wd1/Vandelay\n",
             encoding="utf-8",
         )
         _, total, _ = import_registry(db, path)
@@ -203,7 +207,7 @@ class TestRegistryImport:
         processed, _total, deactivated = import_registry(db, new_path, replace=True)
 
         assert processed == 1
-        assert deactivated == 2  # Tyrell Corporation and Staffco, both absent from the new file
+        assert deactivated == 2  # Vandelay Industries and Staffco, both absent from the new file
         active_names = {c.name for c in db.list_companies(active_only=True)}
         assert active_names == {"Widgets Inc"}
         assert len(db.list_companies(active_only=False)) == 3  # history preserved, not deleted
@@ -213,18 +217,18 @@ class TestRegistryImport:
         old_path.write_text(CSV_CONTENT, encoding="utf-8")
         import_registry(db, old_path)
 
-        # Re-import just Tyrell via replace=True; Staffco should be deactivated, Tyrell kept active.
+        # Re-import just Vandelay with replace=True: Staffco is deactivated, Vandelay stays active.
         new_path = tmp_path / "new.csv"
         new_path.write_text(
             "name,domain,ats_type,board_id,classification\n"
-            "Tyrell Corporation,tyrell.example,greenhouse,tyrell,product\n",
+            "Vandelay Industries,vandelay.example,greenhouse,vandelay,product\n",
             encoding="utf-8",
         )
         _, _, deactivated = import_registry(db, new_path, replace=True)
 
         assert deactivated == 1
         active_boards = {c.board_id for c in db.list_companies(active_only=True)}
-        assert active_boards == {"tyrell"}
+        assert active_boards == {"vandelay"}
 
     def test_delete_permanently_removes_companies_and_their_jobs(
         self, tmp_path: Path, db: Database, settings
@@ -232,7 +236,7 @@ class TestRegistryImport:
         old_path = tmp_path / "old.csv"
         old_path.write_text(CSV_CONTENT, encoding="utf-8")
         import_registry(db, old_path)
-        tyrell = next(c for c in db.list_companies(active_only=False) if c.board_id == "tyrell")
+        vandelay = next(c for c in db.list_companies(active_only=False) if c.board_id == "vandelay")
 
         raw = RawPosting(
             source_job_id="1",
@@ -241,10 +245,10 @@ class TestRegistryImport:
             employment_type_raw="Full-time",
             description_html="<p>$180,000 - $220,000</p>",
             description_text=None,
-            posting_url="https://tyrell.example/1",
+            posting_url="https://vandelay.example/1",
             apply_url=None,
         )
-        job = normalize_posting(raw, tyrell, settings)
+        job = normalize_posting(raw, vandelay, settings)
         db.upsert_job(job)
         assert db.count_jobs() == 1
 
@@ -253,9 +257,9 @@ class TestRegistryImport:
         processed, total, removed = import_registry(db, new_path, delete=True)
 
         assert processed == 1
-        assert removed == 2  # Tyrell Corporation and Staffco
+        assert removed == 2  # Vandelay Industries and Staffco
         assert total == 1
-        assert db.count_jobs() == 0  # Tyrell's job history was removed along with the company
+        assert db.count_jobs() == 0  # Vandelay's job history was removed along with the company
         assert {c.name for c in db.list_companies(active_only=False)} == {"Widgets Inc"}
 
     def test_unknown_ats_type_raises(self, tmp_path: Path):

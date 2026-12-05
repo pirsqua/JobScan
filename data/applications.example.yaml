@@ -2,21 +2,21 @@
 # (JOBSCAN_DATA_DIR, or private/; see .env.example). Reports match `url` against crawled postings
 # (case and trailing slashes don't matter) and star each applied role wherever it now stands.
 applications:
-  - company: Tyrell Corporation
+  - company: Vandelay Industries
     title: Senior Software Engineer, Backend
-    url: https://job-boards.greenhouse.io/tyrell/jobs/1234567
+    url: https://job-boards.greenhouse.io/vandelay/jobs/1234567
     applied_on: 2026-01-15
   # Optional: how the application is going — applied (the default: no reply yet), screening,
   # interviewing, offer, rejected or withdrawn — and when that last changed.
-  - company: Tyrell Corporation
+  - company: Vandelay Industries
     title: Senior Software Engineer, Platform
-    url: https://job-boards.greenhouse.io/tyrell/jobs/7654321
+    url: https://job-boards.greenhouse.io/vandelay/jobs/7654321
     applied_on: 2026-01-20
     status: rejected
     status_on: 2026-02-03
 # Optional: companies whose roles stay out of the shortlist until a date (still crawled and
 # evaluated) — e.g. an employer that accepts only a few applications per 60 days.
 paused:
-  - company: Tyrell Corporation
+  - company: Vandelay Industries
     until: 2026-03-16
     reason: accepts 3 applications per 60 days

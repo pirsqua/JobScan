@@ -12,7 +12,7 @@ fresh session needs before touching code, that reading the code alone won't make
   data folder outside the repository, the one `.env` sets as `JOBSCAN_DATA_DIR` (file names in
   `config/settings.yaml`, `personal_files`); edit it there. Never commit it, never copy it into the repo, and never
   put a real application, posting URL or profile detail into code, tests or docs — use the
-  `.example` files and fictional companies (Tyrell Corporation, Stark Industries, ...) on reserved
+  `.example` files and fictional companies (Vandelay Industries, Stark Industries, ...) on reserved
   `.example` hosts. Tests read `config/candidate_profile.example.yaml`. The
   repo is public: a comment or test describing something seen live says "observed on one
   Greenhouse board", not which employer.

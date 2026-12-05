@@ -229,7 +229,7 @@ class TestBatchedEvaluation:
 
     @respx.mock
     def test_a_company_classification_is_a_round_of_its_own(self, db: Database, settings):
-        respx.get("https://tyrell.example/").mock(
+        respx.get("https://vandelay.example/").mock(
             return_value=httpx.Response(200, text="<main>We build software.</main>")
         )
         company = seed_company(db, classification=CompanyClassification.UNKNOWN)
@@ -682,7 +682,7 @@ class TestCompanyClassification:
     def test_a_company_classified_as_consulting_has_its_postings_rejected(
         self, db: Database, settings
     ):
-        respx.get("https://tyrell.example/").mock(
+        respx.get("https://vandelay.example/").mock(
             return_value=httpx.Response(200, text="<main>We staff your teams.</main>")
         )
         company = seed_company(db, classification=CompanyClassification.UNKNOWN)
@@ -711,7 +711,7 @@ class TestCompanyClassification:
     def test_a_failed_classification_never_rejects(self, db: Database, settings):
         # Neither an unreachable homepage nor an unusable answer is evidence of a staffing firm: the
         # posting goes on to its evaluation and the company stays unclassified.
-        respx.get("https://tyrell.example/").mock(return_value=httpx.Response(404))
+        respx.get("https://vandelay.example/").mock(return_value=httpx.Response(404))
         company = seed_company(db, classification=CompanyClassification.UNKNOWN)
         seed_job(db, settings, company)
         sdk = FakeSdkClient(

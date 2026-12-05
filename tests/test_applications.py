@@ -18,9 +18,9 @@ from jobscan.timeutil import SEATTLE_TZ
 from tests.fakes import seed_company, seed_job, strong_match_client
 
 
-def seed_tyrell_posting(db: Database, settings):
-    """Tyrell Corporation and its one posting, https://tyrell.example/jobs/1."""
-    company = seed_company(db, "Tyrell Corporation")
+def seed_vandelay_posting(db: Database, settings):
+    """Vandelay Industries and its one posting, https://vandelay.example/jobs/1."""
+    company = seed_company(db, "Vandelay Industries")
     return company, seed_job(db, settings, company)
 
 
@@ -31,7 +31,7 @@ def write_applications(settings, *entries: str) -> None:
 def entry(
     url: str,
     applied_on: str = "2026-09-24",
-    company: str = "Tyrell Corporation",
+    company: str = "Vandelay Industries",
     title: str = "Senior Backend Engineer",
     status: str | None = None,
     status_on: str | None = None,
@@ -56,15 +56,15 @@ class TestLoading:
         assert load_applications(settings.applications_path) == []
 
     def test_dates_are_parsed(self, settings):
-        write_applications(settings, entry("https://tyrell.example/jobs/1"))
+        write_applications(settings, entry("https://vandelay.example/jobs/1"))
         (application,) = load_applications(settings.applications_path)
         assert application.applied_on == dt.date(2026, 9, 24)
 
     def test_status_defaults_to_applied_and_is_read_when_given(self, settings):
         write_applications(
             settings,
-            entry("https://tyrell.example/jobs/1"),
-            entry("https://tyrell.example/jobs/2", status="Rejected", status_on="2026-10-02"),
+            entry("https://vandelay.example/jobs/1"),
+            entry("https://vandelay.example/jobs/2", status="Rejected", status_on="2026-10-02"),
         )
         waiting, passed = load_applications(settings.applications_path)
         assert (waiting.status, waiting.status_on) == ("applied", None)
@@ -72,17 +72,17 @@ class TestLoading:
 
     def test_an_unknown_status_is_an_error_naming_the_choices(self, settings):
         # A typo would otherwise count the application as still waiting for a reply.
-        write_applications(settings, entry("https://tyrell.example/jobs/1", status="rejcted"))
+        write_applications(settings, entry("https://vandelay.example/jobs/1", status="rejcted"))
         with pytest.raises(
             ValueError, match="unknown status 'rejcted'.*applied, screening, interviewing"
         ):
             load_applications(settings.applications_path)
 
     def test_pauses_are_optional(self, settings):
-        write_applications(settings, entry("https://tyrell.example/jobs/1"))
+        write_applications(settings, entry("https://vandelay.example/jobs/1"))
         assert load_pauses(settings.applications_path) == []
         write_pause(
-            settings, "Tyrell Corporation", "2026-12-20", reason="3 applications per 60 days"
+            settings, "Vandelay Industries", "2026-12-20", reason="3 applications per 60 days"
         )
         (pause,) = load_pauses(settings.applications_path)
         assert pause.until == dt.date(2026, 12, 20) and pause.reason == "3 applications per 60 days"
@@ -91,10 +91,10 @@ class TestLoading:
         # Observed: recorded links with a trailing slash, or without one before the query string,
         # where the crawled posting_url didn't / did.
         assert normalize_url(
-            "https://job-boards.greenhouse.io/tyrell/jobs/1234567/"
-        ) == normalize_url("https://job-boards.greenhouse.io/tyrell/jobs/1234567")
-        assert normalize_url("https://tyrell.example/job-detail?gh_jid=7654321") == normalize_url(
-            "https://tyrell.example/job-detail/?gh_jid=7654321"
+            "https://job-boards.greenhouse.io/vandelay/jobs/1234567/"
+        ) == normalize_url("https://job-boards.greenhouse.io/vandelay/jobs/1234567")
+        assert normalize_url("https://vandelay.example/job-detail?gh_jid=7654321") == normalize_url(
+            "https://vandelay.example/job-detail/?gh_jid=7654321"
         )
         assert normalize_url("https://x.example/jobs?id=1") != normalize_url(
             "https://x.example/jobs?id=2"
@@ -107,9 +107,9 @@ class TestReport:
     ):
         # The shortlist holds only what still needs a decision; the Applications table says where
         # an applied posting stands.
-        seed_tyrell_posting(db, settings)
+        seed_vandelay_posting(db, settings)
         evaluate_all(db, settings, client=strong_match_client())
-        write_applications(settings, entry("https://TYRELL.example/jobs/1/"))
+        write_applications(settings, entry("https://VANDELAY.example/jobs/1/"))
 
         data = assemble_report_data(db, settings)
 
@@ -118,7 +118,7 @@ class TestReport:
         assert application.standing == "Best Bet"
         markdown = render_markdown(data)
         assert "## Applications" in markdown
-        assert "| 2026-09-24 | [Tyrell Corporation — Senior Backend Engineer]" in markdown
+        assert "| 2026-09-24 | [Vandelay Industries — Senior Backend Engineer]" in markdown
         report = build_json_report(data)
         assert report["best_bets"] == [] and report["applications"][0]["standing"] == "Best Bet"
         assert report["all_evaluated"][0]["applied_on"] == "2026-09-24"
@@ -131,14 +131,16 @@ class TestReport:
         )
         write_applications(
             settings,
-            entry("https://tyrell.example/jobs/1", applied_on="2026-10-01"),
+            entry("https://vandelay.example/jobs/1", applied_on="2026-10-01"),
             entry(
-                "https://tyrell.example/jobs/2",
+                "https://vandelay.example/jobs/2",
                 applied_on="2026-09-10",
                 status="rejected",
                 status_on="2026-09-23",
             ),
-            entry("https://tyrell.example/jobs/3", applied_on="2026-09-15", status="interviewing"),
+            entry(
+                "https://vandelay.example/jobs/3", applied_on="2026-09-15", status="interviewing"
+            ),
         )
 
         data = assemble_report_data(db, settings)
@@ -155,11 +157,11 @@ class TestReport:
         assert (rejected["status_on"], rejected["days_waiting"]) == ("2026-09-23", None)
 
     def test_closed_and_untracked_postings_still_listed(self, db: Database, settings):
-        company, _ = seed_tyrell_posting(db, settings)
+        company, _ = seed_vandelay_posting(db, settings)
         db.close_missing_jobs(company.id, seen_source_job_ids=set())
         write_applications(
             settings,
-            entry("https://tyrell.example/jobs/1"),
+            entry("https://vandelay.example/jobs/1"),
             entry(
                 "https://elsewhere.example/jobs/9",
                 applied_on="2026-09-10",
@@ -174,8 +176,8 @@ class TestReport:
         assert standings[1].startswith("Closed ")
 
     def test_standing_says_why_an_applied_role_is_off_the_shortlist(self, db: Database, settings):
-        company, job = seed_tyrell_posting(db, settings)
-        write_applications(settings, entry("https://tyrell.example/jobs/1"))
+        company, job = seed_vandelay_posting(db, settings)
+        write_applications(settings, entry("https://vandelay.example/jobs/1"))
 
         def standing() -> str:
             (row,) = assemble_report_data(db, settings).applications
@@ -204,10 +206,10 @@ class TestReport:
         # Observed: an employer accepting only three applications per 60 days. Its roles stay crawled
         # and evaluated, but leave the shortlist until the window resets — and say so, rather than
         # silently vanishing.
-        seed_tyrell_posting(db, settings)
+        seed_vandelay_posting(db, settings)
         evaluate_all(db, settings, client=strong_match_client())
         write_pause(
-            settings, "tyrell corporation", "2999-01-01", reason="3 applications per 60 days"
+            settings, "vandelay industries", "2999-01-01", reason="3 applications per 60 days"
         )
 
         data = assemble_report_data(db, settings)
@@ -216,12 +218,12 @@ class TestReport:
         (paused,) = data.paused
         assert paused.held_back == 1
         assert (
-            "- **tyrell corporation** until 2999-01-01 — 3 applications per 60 days (1 shortlisted role held back)"
+            "- **vandelay industries** until 2999-01-01 — 3 applications per 60 days (1 shortlisted role held back)"
             in render_markdown(data)
         )
         assert build_json_report(data)["paused"] == [
             {
-                "company": "tyrell corporation",
+                "company": "vandelay industries",
                 "until": "2999-01-01",
                 "reason": "3 applications per 60 days",
                 "held_back": 1,
@@ -229,9 +231,9 @@ class TestReport:
         ]
 
     def test_pause_ends_on_its_date(self, db: Database, settings):
-        seed_tyrell_posting(db, settings)
+        seed_vandelay_posting(db, settings)
         evaluate_all(db, settings, client=strong_match_client())
-        write_pause(settings, "Tyrell Corporation", "2000-01-01")
+        write_pause(settings, "Vandelay Industries", "2000-01-01")
 
         data = assemble_report_data(db, settings)
 
@@ -239,9 +241,9 @@ class TestReport:
         assert "## Paused" not in render_markdown(data)
 
     def test_csv_carries_applied_on(self, db: Database, settings, tmp_path):
-        seed_tyrell_posting(db, settings)
+        seed_vandelay_posting(db, settings)
         evaluate_all(db, settings, client=strong_match_client())
-        write_applications(settings, entry("https://tyrell.example/jobs/1"))
+        write_applications(settings, entry("https://vandelay.example/jobs/1"))
 
         path = tmp_path / "report.csv"
         write_csv_report(assemble_report_data(db, settings), path)

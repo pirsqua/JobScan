@@ -5,9 +5,9 @@ stands — shortlisted, rejected, or closed since — and how the application it
 data/applications.example.yaml.
 
     applications:
-      - company: Tyrell Corporation
+      - company: Vandelay Industries
         title: Senior Software Engineer
-        url: https://tyrell.example/job-detail/?gh_jid=1234567
+        url: https://vandelay.example/job-detail/?gh_jid=1234567
         applied_on: 2026-01-15
         status: rejected      # optional; one of STATUSES, "applied" when absent
         status_on: 2026-02-02 # optional; when the status last changed

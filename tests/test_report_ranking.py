@@ -678,7 +678,7 @@ class TestFrontendFit:
 
 
 DATA_STRETCH_DESCRIPTION = (
-    "About Vandelay Industries: we run the routing and billing platform behind thousands of "
+    "About Tyrell Corporation: we run the routing and billing platform behind thousands of "
     "regional trucking fleets. About the Role: Foremost a software engineer. You exemplify high code "
     "quality and guide others, and have at least 5 years of industry experience as a data "
     "engineer or similar role. You are an expert in Python and possess fluency in SQL and have "
@@ -940,7 +940,7 @@ class TestRegressionFixtures:
     def test_data_engineering_stretch_lands_in_attractive_stretches_not_best_or_growth_bets(
         self, db: Database, settings
     ):
-        company = seed_company(db, "Vandelay Industries")
+        company = seed_company(db, "Tyrell Corporation")
         seed_job(
             db,
             settings,
@@ -1030,10 +1030,10 @@ class TestRegressionFixtures:
     def test_synthetic_fixture_ranks_in_best_bets_above_both_higher_paying_stretches(
         self, db: Database, settings
     ):
-        """End-to-end proof of the spec's central anti-goal: Stark Industries ($230K) and Vandelay
+        """End-to-end proof of the spec's central anti-goal: Stark Industries ($230K) and Tyrell
         Industries must not outrank a genuinely at-level, lower-paying role — because they're not
         even in the same report section."""
-        freight = seed_company(db, "Vandelay Industries")
+        freight = seed_company(db, "Tyrell Corporation")
         seed_job(
             db,
             settings,
@@ -1083,7 +1083,7 @@ class TestRegressionFixtures:
 
         assert [r.company.name for r in data.best_bets] == ["GoodFit Fintech"]
         assert {r.company.name for r in data.attractive_stretches} == {
-            "Vandelay Industries",
+            "Tyrell Corporation",
             "Stark Industries",
         }
 
@@ -1096,4 +1096,4 @@ class TestRegressionFixtures:
         assert best_bets_index < goodfit_index < stretches_index
         assert stretches_index < stark_index
         # Every shortlisted role carries its link, Stretches included (they once had none).
-        assert "- Apply: https://tyrell.example/jobs/c6d43e21/apply" in markdown[stretches_index:]
+        assert "- Apply: https://vandelay.example/jobs/c6d43e21/apply" in markdown[stretches_index:]

@@ -71,10 +71,10 @@ def db(settings: Settings):
 @pytest.fixture()
 def sample_company() -> Company:
     return Company(
-        name="Tyrell Corporation",
-        domain="tyrell.example",
-        careers_url="https://tyrell.example/careers",
+        name="Vandelay Industries",
+        domain="vandelay.example",
+        careers_url="https://vandelay.example/careers",
         ats_type=AtsType.GREENHOUSE,
-        board_id="tyrell",
+        board_id="vandelay",
         discovery_source="test fixture",
     )

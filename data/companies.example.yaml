@@ -2,11 +2,11 @@
 # (JOBSCAN_DATA_DIR, or private/), where `python -m jobscan companies import` picks it up (see README,
 # "The employer registry", for every field). Probe a board before adding
 # it: python -m jobscan companies probe <ats_type> <board_id>
-- name: Tyrell Corporation
-  domain: tyrell.example
-  careers_url: https://job-boards.greenhouse.io/tyrell
+- name: Vandelay Industries
+  domain: vandelay.example
+  careers_url: https://job-boards.greenhouse.io/vandelay
   ats_type: greenhouse
-  board_id: tyrell
+  board_id: vandelay
   classification: product
   active: true
   culture_score: 7.5

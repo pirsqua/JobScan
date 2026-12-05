@@ -21,11 +21,11 @@ NOW = datetime.now(UTC)
 def make_company(**overrides) -> Company:
     defaults = {
         "id": 1,
-        "name": "Tyrell Corporation",
-        "domain": "tyrell.example",
-        "careers_url": "https://tyrell.example/careers",
+        "name": "Vandelay Industries",
+        "domain": "vandelay.example",
+        "careers_url": "https://vandelay.example/careers",
         "ats_type": AtsType.GREENHOUSE,
-        "board_id": "tyrell",
+        "board_id": "vandelay",
     }
     defaults.update(overrides)
     return Company(**defaults)
@@ -45,8 +45,8 @@ def make_job(**overrides) -> JobPosting:
         "description_text": "We build a SaaS product for backend engineers.",
         "description_html": None,
         "description_hash": "abc123",
-        "posting_url": "https://tyrell.example/jobs/123",
-        "apply_url": "https://tyrell.example/jobs/123/apply",
+        "posting_url": "https://vandelay.example/jobs/123",
+        "apply_url": "https://vandelay.example/jobs/123/apply",
         "department": "Engineering",
         "published_at": NOW,
         "first_seen_at": NOW,
