@@ -3,8 +3,8 @@
 Public, unauthenticated feed: ``GET https://{company}.pinpointhq.com/postings.json`` returns every
 open posting in one response — description, responsibilities, skills, benefits, workplace type
 ("remote"/"hybrid"/"onsite"), employment type, and structured pay when the company makes it
-visible (``compensation_visible``). Confirmed live on Infor (``infor``), whose branded
-careers.infor.com serves the same feed.
+visible (``compensation_visible``). Confirmed live on one company whose
+branded careers site serves the same feed.
 
 ``board_id`` is the company's pinpointhq.com subdomain.
 """

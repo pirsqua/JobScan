@@ -3,7 +3,6 @@ from jobscan.adapters.avature import AvatureAdapter
 from jobscan.adapters.bamboohr import BambooHRAdapter
 from jobscan.adapters.base import SourceAdapter
 from jobscan.adapters.directemployers import DirectEmployersAdapter
-from jobscan.adapters.esri import EsriAdapter
 from jobscan.adapters.gem import GemAdapter
 from jobscan.adapters.greenhouse import GreenhouseAdapter
 from jobscan.adapters.icims import ICIMSAdapter
@@ -25,7 +24,6 @@ ADAPTERS: dict[AtsType, type[SourceAdapter]] = {
     AtsType.LEVER: LeverAdapter,
     AtsType.WORKDAY: WorkdayAdapter,
     AtsType.JOBVITE: JobviteAdapter,
-    AtsType.ESRI: EsriAdapter,
     AtsType.SMARTRECRUITERS: SmartRecruitersAdapter,
     AtsType.AVATURE: AvatureAdapter,
     AtsType.RIPPLING: RipplingAdapter,
@@ -46,7 +44,6 @@ __all__ = [
     "AvatureAdapter",
     "BambooHRAdapter",
     "DirectEmployersAdapter",
-    "EsriAdapter",
     "GemAdapter",
     "GreenhouseAdapter",
     "ICIMSAdapter",

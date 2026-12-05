@@ -110,8 +110,8 @@ class TestEngineerTitledButNotSoftware:
             "Senior Solutions Architect",
             "Senior Developer Advocate",
             "Developer Relations Engineer",
-            "Senior People Business Partner, Engineering",  # GitLab
-            "People Business Partner III, Engineering & Product",  # ZipRecruiter
+            "Senior People Business Partner, Engineering",
+            "People Business Partner III, Engineering & Product",
         ],
     )
     def test_engineer_titled_non_software_roles_fail(self, title: str):

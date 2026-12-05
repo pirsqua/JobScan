@@ -16,11 +16,11 @@ def seed(settings) -> None:
     with Database(settings.db_path) as db:
         db.upsert_company(
             Company(
-                name="Acme",
+                name="Tyrell",
                 domain=None,
                 careers_url=None,
                 ats_type=AtsType.GREENHOUSE,
-                board_id="acme",
+                board_id="tyrell",
             )
         )
 
@@ -42,7 +42,7 @@ def test_snapshot_is_a_complete_compressed_copy_and_replaces_the_previous_one(se
 
     assert snapshot.name == "jobscan.db.gz"
     with sqlite3.connect(restore(snapshot, tmp_path)) as copy:
-        assert copy.execute("select name from companies").fetchall() == [("Acme",)]
+        assert copy.execute("select name from companies").fetchall() == [("Tyrell",)]
     assert sorted(p.name for p in target_dir.iterdir()) == [
         "jobscan.db.gz"
     ]  # no partial, no plain copy

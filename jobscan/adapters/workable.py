@@ -5,8 +5,8 @@ Public, unauthenticated JSON endpoints behind Workable's own hosted board:
 time (the response's ``nextPage`` token, sent back as ``token``, fetches the next page), and
 ``GET https://apply.workable.com/api/v2/accounts/{account}/jobs/{shortcode}`` returns one job's
 description, requirements, benefits, workplace type and — when the company publishes it —
-structured salary (``salary_from``/``salary_to``/``salary_frequency``). Confirmed live on FMX
-(account "fmx") with no bot-gating; an unknown account returns 404.
+structured salary (``salary_from``/``salary_to``/``salary_frequency``). Confirmed live with no
+bot-gating; an unknown account returns 404.
 
 Like SmartRecruiters, the list carries only titles and locations, so the job-family title gate
 runs before the per-job detail fetch, and those fetches run through a small thread pool.

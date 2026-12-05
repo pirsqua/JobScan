@@ -73,7 +73,7 @@ class TestQuoteMustBeInThePosting:
         assert not skip_is_substantiated(result, job(description="x"))
 
     def test_quote_not_in_the_posting(self):
-        # Observed live (Samsara SWE II): "max $191,000 is well below the $170,000 minimum" — words
+        # Observed live: "max $191,000 is well below the $200,000 minimum" — words
         # and arithmetic the posting never contained.
         posting = job(description="Base salary $113,645 - $191,000.")
         assert not skip_is_substantiated(
@@ -131,14 +131,14 @@ class TestTitles:
         # Observed live: 66 Staff-titled postings overruled because the model quoted the
         # description ("We're hiring a Staff Software Engineer") rather than the title field.
         posting = job(
-            title="Staff Backend Engineer - Grafana Enterprise", description="Build observability."
+            title="Staff Backend Engineer - Observability", description="Build observability."
         )
         assert skip_is_substantiated(
             skip("staff_or_higher_title", "We're hiring a Staff Software Engineer"), posting
         )
 
     def test_staff_quote_that_is_not_the_title(self):
-        # Observed live (Affirm "Software Engineer II, Fullstack (Card Acquisition)") described as
+        # Observed live: "Software Engineer II, Fullstack (Card Acquisition)" described as
         # "a Senior/Staff-level leadership role".
         posting = job(
             title="Software Engineer II, Fullstack (Card Acquisition)",
@@ -156,7 +156,7 @@ class TestTitles:
         assert skip_is_substantiated(skip("people_management", quote), posting)
 
     def test_people_management_needs_a_manager_title(self):
-        # Observed live (Affirm PBA - Growth, a Senior role): tech-leading claimed as management.
+        # Observed live (a Senior role): tech-leading claimed as management.
         quote = "leading engineers on your team through ambiguity"
         assert not skip_is_substantiated(skip("people_management", quote), job(description=quote))
 
@@ -165,8 +165,8 @@ class TestStaffTitleThatAlsoHiresAtSenior:
     @pytest.mark.parametrize(
         "text",
         [
-            "Leveling & Ownership: Hiring at either the Senior or Staff level.",  # Twilio
-            "As a Senior or Staff Backend Engineer with the Database Excellence group, you'll build automation.",  # GitLab
+            "Leveling & Ownership: Hiring at either the Senior or Staff level.",
+            "As a Senior or Staff Backend Engineer with the Database Excellence group, you'll build automation.",
             "This is a Senior/Staff level role.",
         ],
     )
@@ -188,8 +188,8 @@ class TestStaffTitleThatAlsoHiresAtSenior:
 
 class TestHardRequirement:
     def test_a_skill_skip_the_model_itself_calls_not_a_hard_requirement_is_overruled(self):
-        # GitLab: skipped quoting "Exposure to, or strong interest in, ..." — the very example its
-        # instructions forbid.
+        # Observed live: skipped quoting "Exposure to, or strong interest in, ..." — the very example
+        # its instructions forbid.
         quote = "Exposure to, or strong interest in, building on top of large language models"
         assert not skip_is_substantiated(
             skip("required_specialty", quote, hard=False), job(description=quote)
@@ -202,7 +202,7 @@ class TestHardRequirement:
 
 class TestNotEngineering:
     def test_a_title_naming_software_engineering_is_overruled(self):
-        quote = "reporting to our co-founder, working alongside our first AI enablement engineer"  # Tailscale
+        quote = "reporting to our co-founder, working alongside our first AI enablement engineer"
         posting = job(title="Software Engineer, AI Enablement", description=quote)
         assert not skip_is_substantiated(skip("not_engineering", quote), posting)
 
@@ -220,17 +220,17 @@ class TestLocation:
         assert skip_is_substantiated(skip("not_remote", "50% Telecommuting permitted"), posting)
 
     def test_location_requirement_that_really_excludes_is_honoured(self):
-        quote = "To be eligible for this role, you must be based in the NYC area."  # Cockroach Labs
+        quote = "To be eligible for this role, you must be based in the NYC area."
         assert skip_is_substantiated(skip("not_remote", quote), job(description=quote))
 
     @pytest.mark.parametrize(
         "quote",
         [
-            # SeatGeek: a remote offer quoted as "not remote" because it mentions the office.
+            # A remote offer quoted as "not remote" because it mentions the office.
             "Flexible work environment, allowing you to work as many days a week in the office as you'd like or 100% remotely",
-            # Discord: binds only people near San Francisco.
+            # Binds only people near San Francisco.
             "Candidates in the San Francisco area are required to be in the office 2 days a week",
-            # Mesh: binds only people at its hubs, on a posting located "United States - Remote".
+            # Binds only people at its hubs, on a posting located "United States - Remote".
             "Employees based in our  San Francisco, New York, and Bangalore  hubs are expected to work from the office at least 40% of the time",
             "Remote-first company with an optional office in Austin",
         ],
@@ -245,7 +245,7 @@ class TestLocation:
         )
 
     def test_exclusion_that_names_washington_dc_not_the_state_is_overruled(self):
-        # Samsara: skipped as not_remote on Washington, D.C. — the same misreading a regex once made.
+        # Skipped as not_remote on Washington, D.C. — the same misreading a regex once made.
         quote = (
             "This is a remote position open to candidates residing in the US except the San Francisco Bay "
             "Metro Area, NYC Metro Area, and Washington, D.C. Metro Area."
@@ -253,18 +253,20 @@ class TestLocation:
         assert not skip_is_substantiated(skip("not_remote", quote), job(description=quote))
 
     def test_exclusion_that_names_the_candidates_state_is_honoured(self):
-        quote = "This role will be remote, but is not eligible to be hired in CA, CT, NJ, NY, PA, WA."  # Twilio
+        quote = (
+            "This role will be remote, but is not eligible to be hired in CA, CT, NJ, NY, PA, WA."
+        )
         assert skip_is_substantiated(skip("not_remote", quote), job(description=quote))
 
     def test_time_zone_quote_naming_the_candidates_own_zone_is_overruled(self):
-        quote = "Remote based permanently in PST (Pacific Standard Time)."  # Scribe
+        quote = "Remote based permanently in PST (Pacific Standard Time)."
         assert not skip_is_substantiated(skip("not_remote", quote), job(description=quote))
 
     @pytest.mark.parametrize(
         "quote",
         [
-            "This role can be based remotely in the U.S. or Canada, limited to Eastern or Central time zones only.",  # MongoDB
-            "Note this role is remote for candidates residing in US within EST or CST time zone",  # Genesys
+            "This role can be based remotely in the U.S. or Canada, limited to Eastern or Central time zones only.",
+            "Note this role is remote for candidates residing in US within EST or CST time zone",
         ],
     )
     def test_time_zone_quote_that_leaves_the_candidate_out_is_honoured(self, quote):
@@ -273,7 +275,7 @@ class TestLocation:
     @pytest.mark.parametrize(
         "quote",
         [
-            "This is a remote opportunity within Canada and the US, ideally with the ability to work within Eastern Time hours.",  # 1Password
+            "This is a remote opportunity within Canada and the US, ideally with the ability to work within Eastern Time hours.",
             "Core hours 9-5 EST preferred.",
             "Fully remote, working Central Time business hours.",
         ],

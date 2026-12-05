@@ -21,11 +21,11 @@ NOW = datetime.now(UTC)
 def make_company(**overrides) -> Company:
     defaults = {
         "id": 1,
-        "name": "Acme Corp",
-        "domain": "acme.example.com",
-        "careers_url": "https://acme.example.com/careers",
+        "name": "Tyrell Corporation",
+        "domain": "tyrell.example",
+        "careers_url": "https://tyrell.example/careers",
         "ats_type": AtsType.GREENHOUSE,
-        "board_id": "acme",
+        "board_id": "tyrell",
     }
     defaults.update(overrides)
     return Company(**defaults)
@@ -45,8 +45,8 @@ def make_job(**overrides) -> JobPosting:
         "description_text": "We build a SaaS product for backend engineers.",
         "description_html": None,
         "description_hash": "abc123",
-        "posting_url": "https://acme.example.com/jobs/123",
-        "apply_url": "https://acme.example.com/jobs/123/apply",
+        "posting_url": "https://tyrell.example/jobs/123",
+        "apply_url": "https://tyrell.example/jobs/123/apply",
         "department": "Engineering",
         "published_at": NOW,
         "first_seen_at": NOW,
@@ -64,86 +64,86 @@ def make_job(**overrides) -> JobPosting:
 
 class TestFactualFilters:
     def test_healthy_posting_passes(self):
-        result = apply_factual_filters(make_job(), make_company(), min_base_salary=170000)
+        result = apply_factual_filters(make_job(), make_company(), min_base_salary=200000)
         assert result.passed
 
     def test_salary_max_below_threshold_rejects(self):
         job = make_job(salary_min=140000, salary_max=160000)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.SALARY_BELOW_MIN
 
     def test_salary_max_at_threshold_passes(self):
-        job = make_job(salary_min=140000, salary_max=170000)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        job = make_job(salary_min=140000, salary_max=200000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert result.passed
 
     def test_hourly_pay_is_annualized_before_the_comparison(self):
         pays_enough = make_job(
-            salary_min=80, salary_max=90, salary_period="hour"
-        )  # up to $187,200 a year
+            salary_min=100, salary_max=110, salary_period="hour"
+        )  # up to $228,800 a year
         pays_too_little = make_job(
             salary_min=60, salary_max=70, salary_period="hour"
         )  # up to $145,600
-        assert apply_factual_filters(pays_enough, make_company(), min_base_salary=170000).passed
+        assert apply_factual_filters(pays_enough, make_company(), min_base_salary=200000).passed
         assert (
-            apply_factual_filters(pays_too_little, make_company(), min_base_salary=170000).reason
+            apply_factual_filters(pays_too_little, make_company(), min_base_salary=200000).reason
             == FilterReason.SALARY_BELOW_MIN
         )
 
     def test_a_single_published_figure_is_its_own_ceiling(self):
         assert apply_factual_filters(
-            make_job(salary_min=175000, salary_max=None), make_company(), min_base_salary=170000
+            make_job(salary_min=205000, salary_max=None), make_company(), min_base_salary=200000
         ).passed
         result = apply_factual_filters(
-            make_job(salary_min=160000, salary_max=None), make_company(), min_base_salary=170000
+            make_job(salary_min=160000, salary_max=None), make_company(), min_base_salary=200000
         )
         assert result.reason == FilterReason.SALARY_BELOW_MIN
 
     def test_no_salary_rejects(self):
         job = make_job(salary_min=None, salary_max=None)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.NO_SALARY_PUBLISHED
 
     def test_hybrid_rejects(self):
         job = make_job(remote_scope=RemoteScope.HYBRID)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.NOT_REMOTE_EXPLICIT
 
     def test_onsite_rejects(self):
         job = make_job(remote_scope=RemoteScope.ONSITE)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.NOT_REMOTE_EXPLICIT
 
     def test_state_restricted_rejects(self):
         job = make_job(remote_scope=RemoteScope.REMOTE_US_RESTRICTED)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.STATE_EXCLUDED
 
     def test_remote_us_unknown_scope_passes_through_to_llm(self):
         job = make_job(remote_scope=RemoteScope.UNKNOWN)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert result.passed
 
     def test_contract_rejects(self):
         job = make_job(employment_type=EmploymentType.CONTRACT, employment_type_raw="Contract")
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.NOT_FULL_TIME
 
     def test_part_time_rejects(self):
         job = make_job(employment_type=EmploymentType.PART_TIME)
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.NOT_FULL_TIME
 
     def test_intern_rejects(self):
         job = make_job(employment_type=EmploymentType.INTERN, employment_type_raw="Internship")
-        result = apply_factual_filters(job, make_company(), min_base_salary=170000)
+        result = apply_factual_filters(job, make_company(), min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.NOT_FULL_TIME
 
@@ -152,13 +152,13 @@ class TestFactualFilters:
             classification=CompanyClassification.CONSULTING,
             classification_source=ClassificationSource.LLM,
         )
-        result = apply_factual_filters(make_job(), company, min_base_salary=170000)
+        result = apply_factual_filters(make_job(), company, min_base_salary=200000)
         assert not result.passed
         assert result.reason == FilterReason.CONSULTING_EMPLOYER
 
     def test_unknown_classification_does_not_reject(self):
         company = make_company(classification=CompanyClassification.UNKNOWN)
-        result = apply_factual_filters(make_job(), company, min_base_salary=170000)
+        result = apply_factual_filters(make_job(), company, min_base_salary=200000)
         assert result.passed
 
     def test_consulting_check_runs_before_salary_check(self):
@@ -167,5 +167,5 @@ class TestFactualFilters:
             classification_source=ClassificationSource.MANUAL,
         )
         job = make_job(salary_min=None, salary_max=None)
-        result = apply_factual_filters(job, company, min_base_salary=170000)
+        result = apply_factual_filters(job, company, min_base_salary=200000)
         assert result.reason == FilterReason.CONSULTING_EMPLOYER

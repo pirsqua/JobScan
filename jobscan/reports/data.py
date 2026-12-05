@@ -123,8 +123,8 @@ def _still_passes_factual_filters(row: JobReportRow, settings: Settings) -> bool
 
 def settle_scope(evaluation: Evaluation) -> Evaluation:
     """Draw the at_level / one_step_up line from the evaluation's own structured requirement
-    evidence instead of its one-word label, which is sampled and flips. Observed: Samsara's
-    Software Engineer II, evaluated on consecutive days with the same evidence — no central
+    evidence instead of its one-word label, which is sampled and flips. Observed: a
+    Software Engineer II posting, evaluated on consecutive days with the same evidence — no central
     requirement undemonstrated, specialist tenure not applicable, no staff signals — was labelled
     one_step_up, then at_level: Growth Bet one day, Best Bet the next.
 
@@ -166,9 +166,9 @@ def settle_scope(evaluation: Evaluation) -> Evaluation:
 def _missing_requirements(evaluation: Evaluation) -> int:
     """Required qualifications the candidate essentially lacks: stated as required or strongly
     implied, with evidence only weakly inferred or not demonstrated — whatever importance the model
-    gave them. Observed: Affirm's "experience shipping web apps using declarative UI frameworks like
-    React or Vue", filed as a secondary, weakly inferred requirement of a plausible_match at level,
-    made a Best Bet of a frontend stretch."""
+    gave them. Observed: one posting's "experience shipping web apps using declarative UI frameworks
+    like React or Vue", filed as a secondary, weakly inferred requirement of a plausible_match at
+    level, made a Best Bet of a frontend stretch."""
     return sum(
         1
         for item in evaluation.requirement_evidence
@@ -241,7 +241,8 @@ def _section_from_verdict(evaluation: Evaluation | None) -> str:
 
 _SHORTLIST = ("best_bets", "growth_bets", "attractive_stretches")
 # Day-to-day work outside the candidate's lane caps the tier, however clean the qualifications list
-# reads. Observed: GitHub's npm team came out a plausible match because its list accepted C#.
+# reads. Observed: a JavaScript tooling team came out a plausible match because its list
+# accepted C#.
 _WORK_FIT_CAP = {WorkFit.PARTLY_OUTSIDE: "growth_bets", WorkFit.OUTSIDE: "attractive_stretches"}
 
 

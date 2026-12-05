@@ -11,14 +11,14 @@ from jobscan.models import AtsType, CompanyClassification, RawPosting
 from jobscan.normalize import normalize_posting
 
 CSV_CONTENT = """name,domain,careers_url,ats_type,board_id,classification,discovery_source,notes
-Acme Corp,acme.example.com,https://acme.example.com/careers,greenhouse,acme,product,manual,Known good employer
-Staffco,staffco.example.com,https://staffco.example.com/careers,lever,staffco,consulting,manual,Confirmed staffing agency
+Tyrell Corporation,tyrell.example,https://tyrell.example/careers,greenhouse,tyrell,product,manual,Known good employer
+Staffco,staffco.example,https://staffco.example/careers,lever,staffco,consulting,manual,Confirmed staffing agency
 """
 
 YAML_CONTENT = """
 companies:
   - name: Widgets Inc
-    domain: widgets.example.com
+    domain: widgets.example
     ats_type: ashby
     board_id: widgets
     discovery_source: manual
@@ -36,7 +36,7 @@ class TestRegistryImport:
         assert total == 2
         assert deactivated == 0
         companies = {c.board_id: c for c in db.list_companies(active_only=False)}
-        assert companies["acme"].ats_type == AtsType.GREENHOUSE
+        assert companies["tyrell"].ats_type == AtsType.GREENHOUSE
         assert companies["staffco"].classification == CompanyClassification.CONSULTING
 
     def test_yaml_import(self, tmp_path: Path, db: Database):
@@ -135,12 +135,14 @@ class TestRegistryImport:
     def test_a_company_moved_to_another_board_keeps_its_row(
         self, tmp_path: Path, db: Database, settings
     ):
-        # Observed: PostHog, Vantaca, Supio, Paces and ScalePad went from `custom` (keyed by
+        # Observed: five companies went from `custom` (keyed by
         # domain) to real boards, and the import added five rows beside five empty old ones.
         path = tmp_path / "companies.csv"
         path.write_text(CSV_CONTENT, encoding="utf-8")
         import_registry(db, path)
-        acme = next(c for c in db.list_companies(active_only=False) if c.name == "Acme Corp")
+        tyrell = next(
+            c for c in db.list_companies(active_only=False) if c.name == "Tyrell Corporation"
+        )
         db.upsert_job(
             normalize_posting(
                 RawPosting(
@@ -150,29 +152,37 @@ class TestRegistryImport:
                     employment_type_raw="Full-time",
                     description_html="<p>Build APIs.</p>",
                     description_text=None,
-                    posting_url="https://acme.example.com/1",
+                    posting_url="https://tyrell.example/1",
                     apply_url=None,
                 ),
-                acme,
+                tyrell,
                 settings,
             )
         )
 
-        path.write_text(CSV_CONTENT.replace("greenhouse,acme", "ashby,acme-co"), encoding="utf-8")
+        path.write_text(
+            CSV_CONTENT.replace("greenhouse,tyrell", "ashby,tyrell-co"), encoding="utf-8"
+        )
         _, total, _ = import_registry(db, path)
 
         assert total == 2
-        moved = next(c for c in db.list_companies(active_only=False) if c.name == "Acme Corp")
-        assert (moved.id, moved.ats_type, moved.board_id) == (acme.id, AtsType.ASHBY, "acme-co")
+        moved = next(
+            c for c in db.list_companies(active_only=False) if c.name == "Tyrell Corporation"
+        )
+        assert (moved.id, moved.ats_type, moved.board_id) == (tyrell.id, AtsType.ASHBY, "tyrell-co")
         assert db.count_jobs() == 1  # its history stays with it
 
     def test_a_company_with_two_boards_keeps_both_rows(self, tmp_path: Path, db: Database):
         path = tmp_path / "companies.csv"
-        path.write_text("name,ats_type,board_id\nAcme Corp,greenhouse,acme\n", encoding="utf-8")
+        path.write_text(
+            "name,ats_type,board_id\nTyrell Corporation,greenhouse,tyrell\n", encoding="utf-8"
+        )
         import_registry(db, path)
 
         path.write_text(
-            "name,ats_type,board_id\nAcme Corp,greenhouse,acme\nAcme Corp,workday,acme/wd1/Acme\n",
+            "name,ats_type,board_id\n"
+            "Tyrell Corporation,greenhouse,tyrell\n"
+            "Tyrell Corporation,workday,tyrell/wd1/Tyrell\n",
             encoding="utf-8",
         )
         _, total, _ = import_registry(db, path)
@@ -193,7 +203,7 @@ class TestRegistryImport:
         processed, _total, deactivated = import_registry(db, new_path, replace=True)
 
         assert processed == 1
-        assert deactivated == 2  # Acme Corp and Staffco, both absent from the new file
+        assert deactivated == 2  # Tyrell Corporation and Staffco, both absent from the new file
         active_names = {c.name for c in db.list_companies(active_only=True)}
         assert active_names == {"Widgets Inc"}
         assert len(db.list_companies(active_only=False)) == 3  # history preserved, not deleted
@@ -203,18 +213,18 @@ class TestRegistryImport:
         old_path.write_text(CSV_CONTENT, encoding="utf-8")
         import_registry(db, old_path)
 
-        # Re-import just Acme via replace=True; Staffco should be deactivated, Acme kept active.
+        # Re-import just Tyrell via replace=True; Staffco should be deactivated, Tyrell kept active.
         new_path = tmp_path / "new.csv"
         new_path.write_text(
             "name,domain,ats_type,board_id,classification\n"
-            "Acme Corp,acme.example.com,greenhouse,acme,product\n",
+            "Tyrell Corporation,tyrell.example,greenhouse,tyrell,product\n",
             encoding="utf-8",
         )
         _, _, deactivated = import_registry(db, new_path, replace=True)
 
         assert deactivated == 1
         active_boards = {c.board_id for c in db.list_companies(active_only=True)}
-        assert active_boards == {"acme"}
+        assert active_boards == {"tyrell"}
 
     def test_delete_permanently_removes_companies_and_their_jobs(
         self, tmp_path: Path, db: Database, settings
@@ -222,7 +232,7 @@ class TestRegistryImport:
         old_path = tmp_path / "old.csv"
         old_path.write_text(CSV_CONTENT, encoding="utf-8")
         import_registry(db, old_path)
-        acme = next(c for c in db.list_companies(active_only=False) if c.board_id == "acme")
+        tyrell = next(c for c in db.list_companies(active_only=False) if c.board_id == "tyrell")
 
         raw = RawPosting(
             source_job_id="1",
@@ -231,10 +241,10 @@ class TestRegistryImport:
             employment_type_raw="Full-time",
             description_html="<p>$180,000 - $220,000</p>",
             description_text=None,
-            posting_url="https://acme.example.com/1",
+            posting_url="https://tyrell.example/1",
             apply_url=None,
         )
-        job = normalize_posting(raw, acme, settings)
+        job = normalize_posting(raw, tyrell, settings)
         db.upsert_job(job)
         assert db.count_jobs() == 1
 
@@ -243,9 +253,9 @@ class TestRegistryImport:
         processed, total, removed = import_registry(db, new_path, delete=True)
 
         assert processed == 1
-        assert removed == 2  # Acme Corp and Staffco
+        assert removed == 2  # Tyrell Corporation and Staffco
         assert total == 1
-        assert db.count_jobs() == 0  # Acme's job history was removed along with the company
+        assert db.count_jobs() == 0  # Tyrell's job history was removed along with the company
         assert {c.name for c in db.list_companies(active_only=False)} == {"Widgets Inc"}
 
     def test_unknown_ats_type_raises(self, tmp_path: Path):
@@ -288,11 +298,11 @@ class TestRegistryImport:
         # domain is a stable, unique-per-company fallback rather than requiring one be invented.
         path = tmp_path / "custom.csv"
         path.write_text(
-            "name,domain,ats_type,board_id,active\nBitwarden,bitwarden.com,custom,,false\n",
+            "name,domain,ats_type,board_id,active\nWayne Enterprises,wayne.example,custom,,false\n",
             encoding="utf-8",
         )
         companies = parse_registry_file(path)
-        assert companies[0].board_id == "bitwarden.com"
+        assert companies[0].board_id == "wayne.example"
 
     def test_blank_board_id_without_domain_still_raises(self, tmp_path: Path):
         path = tmp_path / "bad.csv"

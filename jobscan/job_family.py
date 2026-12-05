@@ -50,7 +50,7 @@ _OTHER_PROFESSION_RE = re.compile(
     r"(product|ux|ui|visual|graphic|interaction)\s+designer|"
     r"(product|program|project)\s+manager|technical\s+writer|account\s+(executive|manager)|"
     r"technician|recruit\w*|sourcer|"
-    # HR partners to an engineering org: "Senior People Business Partner, Engineering" (GitLab).
+    # HR partners to an engineering org: "Senior People Business Partner, Engineering".
     r"(people|hr|human\s+resources|talent)\s+business\s+partner"
     r")\b",
     re.IGNORECASE,

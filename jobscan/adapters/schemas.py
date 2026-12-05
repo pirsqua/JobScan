@@ -72,9 +72,9 @@ class AshbyJob(BaseModel):
     id: str
     title: str = ""
     location: str | None = None
-    # Observed live (Plaid): isRemote is True on 111 of 119 postings, including every Hybrid one —
-    # it means "some remote allowed", not "remote role". workplaceType ("Remote"/"Hybrid"/"OnSite")
-    # is the field that actually says which.
+    # Observed live: isRemote was True on 111 of one board's 119 postings, including every Hybrid
+    # one — it means "some remote allowed", not "remote role". workplaceType
+    # ("Remote"/"Hybrid"/"OnSite") is the field that actually says which.
     isRemote: bool | None = None
     workplaceType: str | None = None
     employmentType: str | None = None
@@ -193,36 +193,6 @@ class JsonLdBaseSalary(BaseModel):
     model_config = ConfigDict(extra="ignore")
     currency: str | None = None
     value: JsonLdQuantitativeValue | None = None
-
-
-# ---------------------------------------------------------------------------
-# Esri: POST https://esearchapi.esri.com/search
-# ---------------------------------------------------------------------------
-
-
-class EsriSearchHitDoc(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    displayurl: str | None = None
-    # Includes a " Job | Esri Career Opportunity" SEO suffix; metaFields.JobTitle is the clean
-    # title and is preferred where present.
-    title: str = ""
-    metaFields: dict[str, Any] = {}
-
-
-class EsriSearchHit(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    doc: EsriSearchHitDoc
-
-
-class EsriSearchInner(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    count: int = 0
-    hits: list[EsriSearchHit] = []
-
-
-class EsriSearchResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    search: EsriSearchInner
 
 
 class JobPostingJsonLd(BaseModel):
@@ -357,7 +327,7 @@ class RipplingEmploymentType(BaseModel):
 
 
 class RipplingPayRange(BaseModel):
-    """One location's pay band. Observed live (InRule): a Chicago band and a "Remote (United
+    """One location's pay band. Observed live: a Chicago band and a "Remote (United
     States)" band, frequency "YEAR", that appear nowhere in the description text."""
 
     model_config = ConfigDict(extra="ignore")

@@ -15,7 +15,7 @@ from jobscan.models import AtsType, Company
 def make_company(name, board_id, ats_type=AtsType.GREENHOUSE) -> Company:
     return Company(
         name=name,
-        domain=f"{board_id}.example.com",
+        domain=f"{board_id}.example",
         careers_url=None,
         ats_type=ats_type,
         board_id=board_id,
@@ -39,7 +39,7 @@ class TestCrawlOrchestration:
                             "id": 1,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://goodco.example.com/jobs/1",
+                            "absolute_url": "https://goodco.example/jobs/1",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -65,10 +65,10 @@ class TestCrawlOrchestration:
 
     @respx.mock
     def test_second_crawl_closes_disappeared_postings(self, db: Database, settings):
-        company = make_company("Acme", "acme")
+        company = make_company("Tyrell", "tyrell")
         db.upsert_company(company)
 
-        route = respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs")
+        route = respx.get("https://boards-api.greenhouse.io/v1/boards/tyrell/jobs")
         route.side_effect = [
             httpx.Response(
                 200,
@@ -78,7 +78,7 @@ class TestCrawlOrchestration:
                             "id": 1,
                             "title": "Software Engineer One",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/1",
+                            "absolute_url": "https://tyrell.example/1",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -87,7 +87,7 @@ class TestCrawlOrchestration:
                             "id": 2,
                             "title": "Software Engineer Two",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/2",
+                            "absolute_url": "https://tyrell.example/2",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -103,7 +103,7 @@ class TestCrawlOrchestration:
                             "id": 1,
                             "title": "Software Engineer One",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/1",
+                            "absolute_url": "https://tyrell.example/1",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -124,11 +124,13 @@ class TestCrawlOrchestration:
 
     @respx.mock
     def test_a_posting_whose_detail_page_failed_is_not_closed(self, db: Database, settings):
-        # Observed live: five Siemens postings whose detail pages failed transiently were marked
+        # Observed live: five postings whose detail pages failed transiently were marked
         # closed. Only a posting missing from a complete fetch may be closed.
-        db.upsert_company(make_company("FMX", "fmx", ats_type=AtsType.WORKABLE))
-        list_url = "https://apply.workable.com/api/v3/accounts/fmx/jobs"
-        detail_url = "https://apply.workable.com/api/v2/accounts/fmx/jobs/{}"
+        db.upsert_company(
+            make_company("Tessier-Ashpool", "tessier-ashpool", ats_type=AtsType.WORKABLE)
+        )
+        list_url = "https://apply.workable.com/api/v3/accounts/tessier-ashpool/jobs"
+        detail_url = "https://apply.workable.com/api/v2/accounts/tessier-ashpool/jobs/{}"
         both = {
             "results": [
                 {"shortcode": "A", "title": "Software Developer"},
@@ -174,10 +176,10 @@ class TestCrawlOrchestration:
 
     @respx.mock
     def test_non_engineering_postings_are_never_persisted(self, db: Database, settings):
-        company = make_company("Acme", "acme")
+        company = make_company("Tyrell", "tyrell")
         db.upsert_company(company)
 
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/tyrell/jobs").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -186,7 +188,7 @@ class TestCrawlOrchestration:
                             "id": 1,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/1",
+                            "absolute_url": "https://tyrell.example/1",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -195,7 +197,7 @@ class TestCrawlOrchestration:
                             "id": 2,
                             "title": "Senior Account Executive",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/2",
+                            "absolute_url": "https://tyrell.example/2",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -204,7 +206,7 @@ class TestCrawlOrchestration:
                             "id": 3,
                             "title": "Warehouse Associate",
                             "location": {"name": "Seattle, WA"},
-                            "absolute_url": "https://acme.example.com/3",
+                            "absolute_url": "https://tyrell.example/3",
                             "content": "<p>$50,000 - $60,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -248,7 +250,7 @@ class TestCrawlOrchestration:
                             "id": 1,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://goodco.example.com/jobs/1",
+                            "absolute_url": "https://goodco.example/jobs/1",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -302,7 +304,7 @@ def _greenhouse_board(job_id: int, title: str = "Senior Backend Engineer") -> di
                 "id": job_id,
                 "title": title,
                 "location": {"name": "Remote - US"},
-                "absolute_url": f"https://example.com/jobs/{job_id}",
+                "absolute_url": f"https://tyrell.example/jobs/{job_id}",
                 "content": "<p>$180,000 - $220,000</p>",
                 "metadata": [],
                 "departments": [],
@@ -374,10 +376,10 @@ class _ExplodingAdapter:
 class TestCrawlBookkeeping:
     @respx.mock
     def test_a_changed_description_is_counted_as_changed_not_new(self, db: Database, settings):
-        db.upsert_company(make_company("Acme", "acme"))
+        db.upsert_company(make_company("Tyrell", "tyrell"))
         changed = _greenhouse_board(1)
         changed["jobs"][0]["content"] = "<p>New requirements. $180,000 - $220,000</p>"
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/tyrell/jobs").mock(
             side_effect=[
                 httpx.Response(200, json=_greenhouse_board(1)),
                 httpx.Response(200, json=changed),

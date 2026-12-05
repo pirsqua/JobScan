@@ -10,7 +10,7 @@ a stale one 404s, so it's read fresh each crawl from the ``__NEXT_DATA__`` scrip
 embeds in the plain HTML board page — the framework's own standard way of telling the client
 which build is live, not a scraping trick specific to this adapter.
 
-Confirmed live (Netwrix): no bot-gating — no captcha, no block on a plain scripted request.
+Confirmed live: no bot-gating — no captcha, no block on a plain scripted request.
 
 Like Workday, the list only returns a title — full detail costs one extra request per posting —
 so the job-family title gate runs before the detail fetch.
@@ -91,7 +91,7 @@ class RipplingAdapter(SourceAdapter):
         postings = []
         seen: set[str] = set()
         for brief in briefs:
-            # Observed live (InRule): the list repeats a posting once per work location.
+            # Observed live: the list repeats a posting once per work location.
             if brief.id in seen or not is_engineering_title(brief.name):
                 continue
             seen.add(brief.id)
@@ -188,8 +188,8 @@ def _pay_range(
     """(min, max, currency, period) from Rippling's per-location pay bands, or None. The remote band
     is the one a remote hire gets, so it wins when there is one; among the rest, the highest-paying
     band — like the description parser, ambiguity resolves toward keeping a posting the salary
-    filter would otherwise reject. Observed live: InRule publishes its bands only here, so without
-    reading them every posting failed as "no salary published"."""
+    filter would otherwise reject. Observed live: one employer publishes its bands only here, so
+    without reading them every posting failed as "no salary published"."""
     usable = []
     for band in ranges:
         if band.rangeStart is None and band.rangeEnd is None:

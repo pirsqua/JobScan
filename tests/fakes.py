@@ -70,7 +70,7 @@ VALID_EVALUATION = {
     "remote_employment_verification": "Explicitly US remote, no state restrictions mentioned.",
     "working_hours_quote": "",
     "working_hours_fit": "compatible",
-    "compensation_assessment": "Range comfortably clears $170,000.",
+    "compensation_assessment": "Range comfortably clears $200,000.",
     "evidence": ['"We build our own SaaS platform using C# and Azure."'],
     "minor_caveats": [],
     "scope_fit": "at_level",
@@ -198,7 +198,7 @@ def strong_match_client() -> AnthropicClient:
 
 def seed_company(
     db: Database,
-    name: str = "Acme",
+    name: str = "Tyrell",
     classification: CompanyClassification = CompanyClassification.PRODUCT,
     board_id: str | None = None,
 ) -> Company:
@@ -207,7 +207,7 @@ def seed_company(
     board_id = board_id or name.lower().replace(" ", "")
     company = Company(
         name=name,
-        domain=f"{board_id}.example.com",
+        domain=f"{board_id}.example",
         careers_url=None,
         ats_type=AtsType.GREENHOUSE,
         board_id=board_id,
@@ -246,8 +246,8 @@ def seed_job(
         employment_type_raw="Full-time",
         description_html=f"<p>{description}</p>{salary_line}",
         description_text=None,
-        posting_url=f"https://acme.example.com/jobs/{source_job_id}",
-        apply_url=f"https://acme.example.com/jobs/{source_job_id}/apply",
+        posting_url=f"https://tyrell.example/jobs/{source_job_id}",
+        apply_url=f"https://tyrell.example/jobs/{source_job_id}/apply",
     )
     job_id, _, _ = db.upsert_job(normalize_posting(raw, company, settings))
     return db.get_job(job_id)

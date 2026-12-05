@@ -18,7 +18,7 @@ small thread pool.
 
 board_id may also carry the tenant's own search facets as a query string, sent as the list
 request's ``appliedFacets`` so the server does the narrowing — e.g.
-"motorolasolutions/wd5/Careers?locationCountry=bc33aa3152ec42d4995f4791a106ed09". The facet
+"nakatomi/wd5/Careers?locationCountry=bc33aa3152ec42d4995f4791a106ed09". The facet
 *name* varies by tenant ("locationCountry", "Country", ...; each list response's ``facets`` array
 shows which exist), but the United States value id above is Workday-global — confirmed identical
 across six registry tenants.
@@ -44,7 +44,7 @@ from jobscan.logging_setup import get_logger, log_extra
 from jobscan.models import AtsType, RawPosting, SalarySource
 
 PAGE_SIZE = 20
-# Observed live (Motorola Solutions): past the real end of results, this API doesn't return a
+# Observed live: past the real end of results, this API doesn't return a
 # short/empty page to signal "done" — it silently wraps around and re-serves page 1 forever, with
 # `total` still reported normally. A pure "stop on a short page" loop never terminates against
 # that. MAX_PAGES is a hard backstop in case `total` itself is ever wrong for some board — chosen
@@ -154,7 +154,7 @@ def _parse_board_id(board_id: str) -> tuple[str, str, str, dict[str, list[str]]]
     parts = path.split("/")
     if len(parts) != 3 or not all(parts):
         raise AdapterError(
-            f"workday board_id '{board_id}' must be '<tenant>/<cluster>/<site>' (e.g. 'acme/wd1/Acme')"
+            f"workday board_id '{board_id}' must be '<tenant>/<cluster>/<site>' (e.g. 'stark/wd1/Stark')"
         )
     facets: dict[str, list[str]] = {}
     for name, value in parse_qsl(query):

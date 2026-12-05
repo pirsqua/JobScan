@@ -16,26 +16,24 @@ if TYPE_CHECKING:
 
 
 class AtsType(str, Enum):
-    """Greenhouse/Ashby/Lever/Workday/Jobvite/Esri/SmartRecruiters/Avature/Rippling/JazzHR/iCIMS/Workable/
-    Jibe/Oracle/DirectEmployers/Pinpoint/Gem/BambooHR have
-    real adapters (see jobscan.adapters.ADAPTERS). The rest are recorded-but-not-yet-crawlable — a
+    """Greenhouse/Ashby/Lever/Workday/Jobvite/SmartRecruiters/Avature/Rippling/JazzHR/iCIMS/
+    Workable/Jibe/Oracle/DirectEmployers/Pinpoint/Gem/BambooHR have real adapters (see
+    jobscan.adapters.ADAPTERS). The rest are recorded-but-not-yet-crawlable — a
     registry curator can note that a company uses e.g. Taleo without the import failing, and
     jobscan.crawl already skips any company whose ats_type has no entry in ADAPTERS (reported as
     "no adapter registered" rather than attempted). Keep such companies active=false until a real
     adapter exists. Workday's board_id encodes "{tenant}/{cluster}/{site}" (see
     jobscan.adapters.workday) rather than a single token.
 
-    ESRI is a one-off: a bespoke, single-company careers platform (not a multi-tenant ATS other
-    registry companies could ever share) that still turned out to be crawlable — its own real
-    search API. Deliberately NOT folded into CUSTOM, since CUSTOM has no adapter and ADAPTERS is
-    keyed by ats_type; doing so would wrongly route every other "custom" company through Esri's
-    API. A future one-off bespoke platform worth crawling gets its own value the same way.
+    A single company's bespoke careers site is CUSTOM, which has no adapter. If one is ever worth
+    crawling it gets a value of its own rather than an adapter on CUSTOM, since ADAPTERS is keyed
+    by ats_type and every other custom company would be routed through it.
 
     AVATURE is a multi-tenant enterprise ATS whose gating is tenant-specific, not platform-wide:
-    some companies' boards 403/reCAPTCHA-gate their job search (confirmed live), others (e.g.
-    Siemens Digital Industries Software) serve the same pages as plain unauthenticated HTML with
-    no captcha anywhere in the flow. jobscan.adapters.avature handles the latter; a gated tenant
-    simply fails that adapter's requests and surfaces as a failed board, not a silent bad result.
+    some companies' boards 403/reCAPTCHA-gate their job search (confirmed live), others serve the
+    same pages as plain unauthenticated HTML with no captcha anywhere in the flow.
+    jobscan.adapters.avature handles the latter; a gated tenant simply fails that adapter's
+    requests and surfaces as a failed board, not a silent bad result.
 
     RIPPLING is Rippling's built-in ATS/job-board product (ats.rippling.com/{slug}/jobs) — a
     Next.js app whose job list/detail data is fetched from its own `_next/data/{buildId}/...`
@@ -61,8 +59,8 @@ class AtsType(str, Enum):
     API that board itself calls (see jobscan.adapters.workable); confirmed live with structured
     salary and no bot-gating.
 
-    JIBE is iCIMS's career-site product (formerly Jibe), the front end serving GitHub's, DocuSign's
-    and Schneider Electric's jobs when their classic iCIMS portals list nothing; ORACLE is Oracle
+    JIBE is iCIMS's career-site product (formerly Jibe), the front end serving some
+    customers' jobs when their classic iCIMS portals list nothing; ORACLE is Oracle
     Recruiting Cloud (Fusion HCM Candidate Experience); DIRECTEMPLOYERS is DirectEmployers
     Association's member career microsites; PINPOINT is Pinpoint's public postings feed. Each reads
     the JSON the board's own front end reads (see the adapter docstrings); all confirmed live
@@ -78,7 +76,6 @@ class AtsType(str, Enum):
     LEVER = "lever"
     WORKDAY = "workday"
     JOBVITE = "jobvite"
-    ESRI = "esri"
     SMARTRECRUITERS = "smartrecruiters"
     RIPPLING = "rippling"
     JAZZHR = "jazzhr"
@@ -214,8 +211,8 @@ class RequirementImportance(str, Enum):
 
 class RequirementStrength(str, Enum):
     """How the posting's own wording frames a qualification — recorded before ``importance`` so a
-    "helpful"/"ideally"/"a plus" item can't be scored as a central requirement (observed live: Posit's
-    "Go or TypeScript ... are helpful" was treated as the role's central requirement)."""
+    "helpful"/"ideally"/"a plus" item can't be scored as a central requirement (observed live: one
+    posting's "Go or TypeScript ... are helpful" was treated as the role's central requirement)."""
 
     REQUIRED = "required"
     STRONGLY_IMPLIED = "strongly_implied"

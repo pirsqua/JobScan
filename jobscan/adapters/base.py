@@ -28,7 +28,7 @@ class SourceAdapter(ABC):
         self.client = client
         # Set when a posting the board lists couldn't be read (a failed or malformed detail
         # page), so it's missing from fetch_postings' result. The crawl then closes nothing on
-        # this board for the run: observed live, five Siemens postings whose detail pages failed
+        # this board for the run: observed live, five postings whose detail pages failed
         # transiently were marked closed and vanished from the report until the next crawl.
         self.incomplete = False
 

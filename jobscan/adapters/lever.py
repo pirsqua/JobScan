@@ -12,7 +12,7 @@ downstream.
 A posting's text is its ``description`` followed by its ``lists`` sections (responsibilities,
 requirements, often "Compensation & Benefits") and its ``additional`` closing section — the order
 Lever's own posting page shows them in. The plain text is derived from all of it, not taken from
-``descriptionPlain``, which covers the description alone: observed live on Instrumentl, whose
+``descriptionPlain``, which covers the description alone: observed live on one board, whose
 "175,000 - $220,000" sat in a list section, so the posting failed as "no salary published", and
 every Lever posting's requirements were missing from the text the evaluation read.
 """

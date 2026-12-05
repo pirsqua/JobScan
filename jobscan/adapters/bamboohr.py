@@ -5,14 +5,14 @@ unauthenticated JSON endpoints, which this adapter reads too:
 ``GET https://{company}.bamboohr.com/careers/list`` lists every open posting (title, department,
 location; no description), and ``GET .../careers/{id}/detail`` returns one posting's HTML
 description and its published pay ("compensation": free text such as "$120,000 - $140,000").
-Confirmed live on ScalePad (``scalepad``) on 2026-11-27. ``board_id`` is the subdomain.
+Confirmed live on one company's board on 2026-11-27. ``board_id`` is the subdomain.
 
 As with Workday, the list carries no description, so the job-family title gate runs before the
 detail requests: a board's sales and support postings cost nothing.
 
 Where a posting is: ``location`` is the office, when the role has one; remote roles leave it empty
 and name the employee's region in ``atsLocation`` instead. ``locationType`` is a code BambooHR
-doesn't document. On ScalePad, whose postings all say roles "are structured as remote or hybrid",
+doesn't document. One board's postings all say roles "are structured as remote or hybrid", and
 "1" marks every posting with only a region and "2" every posting with an office, so "1" is read as
 remote. That is an inference from one company, so only "1" is mapped: if it is wrong, a hybrid role
 reaches the LLM rather than a remote one being rejected here. "2" and anything else are left to the

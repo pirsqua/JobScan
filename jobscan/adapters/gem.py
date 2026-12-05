@@ -8,7 +8,7 @@ jobs.gem.com/{board}.
 
 Pay, when published, is only in the description, where the text salary parser finds it.
 
-Where a post is: ``location`` names it, but it is empty on some posts (Supio's Seattle roles),
+Where a post is: ``location`` names it, but it is empty on some posts (one board's office roles),
 whose ``offices`` carry it instead, so those are joined in that case. ``location_type`` is Gem's
 own "remote"/"hybrid"/"in_office".
 """

@@ -73,15 +73,15 @@ class JobEvaluationResult(BaseModel):
     # Field order is generation order — the model writes the JSON in schema order (verified live)
     # with thinking off, so this schema IS the model's reasoning sequence. Evidence and analysis
     # come first and the verdict near the end. Observed live with the verdict first: the model committed to
-    # "reject" for Pilot, then wrote in primary_rejection_reason that it had no reason to reject
+    # "reject" for a posting, then wrote in primary_rejection_reason that it had no reason to reject
     # ("[correction: no healthcare issue here] ... This role should not be a reject"); and
     # rubric rules were rationalized past (preferred items listed as growth dimensions) to fit a
     # verdict already given.
     #
-    # What the job's work is comes before any requirement. Observed (Sonnet 5.5): GitHub's npm team
-    # ("a full-stack software engineer" on "the open source tools that empower the JavaScript
-    # ecosystem") came out a plausible match because its qualifications list accepted C#, and the
-    # npm/Node.js work was filed as a preferred item and an interview risk.
+    # What the job's work is comes before any requirement. Observed (Sonnet 5.5): a JavaScript
+    # tooling team ("a full-stack software engineer" on "the open source tools that empower the
+    # JavaScript ecosystem") came out a plausible match because its qualifications list accepted
+    # C#, and the npm/Node.js work was filed as a preferred item and an interview risk.
     day_to_day_work: str = Field(
         description="Before any requirement: what this team's engineers actually spend their days "
         "building or running, and in which stack or domain — read from the responsibilities and "

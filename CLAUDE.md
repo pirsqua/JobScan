@@ -12,7 +12,10 @@ fresh session needs before touching code, that reading the code alone won't make
   data folder outside the repository, the one `.env` sets as `JOBSCAN_DATA_DIR` (file names in
   `config/settings.yaml`, `personal_files`); edit it there. Never commit it, never copy it into the repo, and never
   put a real application, posting URL or profile detail into code, tests or docs — use the
-  `.example` files and example.com URLs. Tests read `config/candidate_profile.example.yaml`.
+  `.example` files and fictional companies (Tyrell Corporation, Stark Industries, ...) on reserved
+  `.example` hosts. Tests read `config/candidate_profile.example.yaml`. The
+  repo is public: a comment or test describing something seen live says "observed on one
+  Greenhouse board", not which employer.
 - Commit messages carry no `Co-Authored-By` or "Generated with" trailers.
 
 ## Cost awareness — `evaluate` and `run` spend real money
@@ -50,8 +53,8 @@ without `--limit` against the full registry:
 7. The cache key is the description hash plus `compute_details_hash` (`jobscan/normalize.py`):
    everything else the prompts print about the posting except its URL. A field newly added to
    `build_*_user_message` must go into it too, or postings that differ only in that field share a
-   verdict (observed: Mesh's "United States - Remote" copy carried its New York copy's hybrid
-   rejection). Changing its formula invalidates every stored `details_hash`, which would re-judge
+   verdict (observed: an employer's "United States - Remote" copy of a posting carried its New
+   York copy's hybrid rejection). Changing its formula invalidates every stored `details_hash`, which would re-judge
    the whole pool; set the column to NULL in the same change so `Database._backfill_details_hash`
    recomputes it from the posting each verdict was judged on, then dry-run for the count.
 
@@ -61,8 +64,8 @@ Each LLM call asks for one JSON object (structured outputs, `output_config.forma
 off, and the model writes it in schema order (verified live on Sonnet 5.5 and Haiku 5.5), so the
 property order of `JobEvaluationResult` (`jobscan/llm/schemas.py`) is the order the model reasons
 in. Keep the evidence/analysis fields before `verdict`/`worth_applying`: with the verdict first, the
-model decided before analysing and then rationalized (it once rejected Pilot and then wrote that it
-had no reason to). A test pins this order.
+model decided before analysing and then rationalized (it once rejected a posting and then wrote
+that it had no reason to). A test pins this order.
 
 Rules the model must apply while writing a field work far better in that field's `description`
 than in the system prompt alone (observed: a rule stated only in the prompt was ignored; repeated
@@ -71,7 +74,7 @@ in the field description, it held), and a concrete example beats an abstract rul
 `day_to_day_work`, `work_fit` and `frontend_fit` come first: what the team's engineers actually
 do, judged apart from whether the qualifications list can be met. The alternative-language and "technologies like
 X" rules (added because Sonnet 5 over-rejected) decide the hiring bar, and Sonnet 5.5 applies them
-literally — it called GitHub's npm team a plausible match because the list accepted C#. `work_fit`
+literally — it called a JavaScript tooling team a plausible match because the list accepted C#. `work_fit`
 caps the report tier in code (`reports.data._report_section`), and `frontend_fit: too_heavy` (more
 frontend than the profile accepts) takes a role off the shortlist, as `working_hours_fit` does; the
 tiers themselves come from the requirement evidence (`_missing_requirements`), not the verdict
@@ -116,7 +119,7 @@ check there may only turn a skip into a full evaluation — never the reverse.
 - Code-side rejections (the job-family gate, `jobscan/parsing.py`, `jobscan/filters.py`) are final
   — no LLM ever sees the posting — so a pattern there must resolve ambiguity toward keeping or
   deferring, never toward rejecting. Observed: "Washington, D.C." in an exclusion list rejected
-  every Samsara posting, "$153,000 USD and $214,000 USD" parsed as a flat $153K, double spaces
+  an employer's every posting, "$153,000 USD and $214,000 USD" parsed as a flat $153K, double spaces
   read as "no salary". When touching these, measure on the DB's real postings: what newly passes,
   and what newly gets rejected.
 - `jobscan/filters.py` (safe factual rejections on postings already in the DB) never judges

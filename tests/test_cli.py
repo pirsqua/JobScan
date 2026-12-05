@@ -29,7 +29,7 @@ from jobscan.normalize import normalize_posting
 from tests.fakes import data_folder
 
 COMPANIES_CSV = """name,domain,ats_type,board_id,classification
-Acme Corp,acme.example.com,greenhouse,acme,product
+Tyrell Corporation,tyrell.example,greenhouse,tyrell,product
 """
 
 
@@ -78,7 +78,7 @@ class TestCompaniesCommands:
         exit_code = main(["--settings", str(settings_path), "companies", "list"])
         assert exit_code == 0
         out = capsys.readouterr().out
-        assert "Acme Corp" in out
+        assert "Tyrell Corporation" in out
         assert "greenhouse" in out
 
     def test_import_missing_file_returns_error(self, settings_path: Path, capsys):
@@ -98,7 +98,7 @@ class TestCompaniesCommands:
 
         other_csv = tmp_path / "other.csv"
         other_csv.write_text(
-            "name,domain,ats_type,board_id,classification\nOther Co,other.example.com,ashby,other,product\n",
+            "name,domain,ats_type,board_id,classification\nOther Co,other.example,ashby,other,product\n",
             encoding="utf-8",
         )
         exit_code = main(
@@ -108,10 +108,11 @@ class TestCompaniesCommands:
         assert "Deactivated 1" in capsys.readouterr().out
 
         main(["--settings", str(settings_path), "companies", "list", "--all"])
-        assert "Acme Corp" in capsys.readouterr().out  # still present, just inactive
+        assert "Tyrell Corporation" in capsys.readouterr().out  # still present, just inactive
 
+        # Excluded from the active-only listing.
         main(["--settings", str(settings_path), "companies", "list"])
-        assert "Acme Corp" not in capsys.readouterr().out  # excluded from active-only listing
+        assert "Tyrell Corporation" not in capsys.readouterr().out
 
 
 class TestOverridesCommand:
@@ -174,7 +175,7 @@ class TestCrawlCommand:
         main(["--settings", str(settings_path), "companies", "import", str(csv_path)])
         capsys.readouterr()
 
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/tyrell/jobs").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -183,7 +184,7 @@ class TestCrawlCommand:
                             "id": 1,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/jobs/1",
+                            "absolute_url": "https://tyrell.example/jobs/1",
                             "content": "<p>$180,000 - $220,000</p>",
                             "metadata": [],
                             "departments": [],
@@ -208,11 +209,11 @@ class TestEvaluateDryRun:
         settings = load_settings(settings_path=settings_path, load_dotenv_file=False)
         with Database(settings.db_path) as db:
             company = Company(
-                name="Acme",
-                domain="acme.example.com",
+                name="Tyrell",
+                domain="tyrell.example",
                 careers_url=None,
                 ats_type=AtsType.GREENHOUSE,
-                board_id="acme",
+                board_id="tyrell",
                 classification=CompanyClassification.PRODUCT,
                 classification_source=ClassificationSource.SEED,
             )
@@ -226,7 +227,7 @@ class TestEvaluateDryRun:
                         employment_type_raw="Full-time",
                         description_html="<p>We build our own SaaS product. $180,000 - $220,000 per year.</p>",
                         description_text=None,
-                        posting_url="https://acme.example.com/jobs/1",
+                        posting_url="https://tyrell.example/jobs/1",
                         apply_url=None,
                     ),
                     company,

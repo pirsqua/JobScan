@@ -41,8 +41,8 @@ def make_raw(
         "employment_type_raw": "Full-time",
         "description_html": f"<p>{description}</p>",
         "description_text": None,
-        "posting_url": "https://acme.example.com/jobs/1",
-        "apply_url": "https://acme.example.com/jobs/1/apply",
+        "posting_url": "https://tyrell.example/jobs/1",
+        "apply_url": "https://tyrell.example/jobs/1/apply",
     }
     defaults.update(overrides)
     return RawPosting(**defaults)
@@ -59,10 +59,10 @@ class TestDescriptionHash:
 class TestUpsertCompany:
     def test_insert_then_update_by_ats_and_board(self, db: Database, sample_company: Company):
         first_id = db.upsert_company(sample_company)
-        updated = Company(**{**sample_company.__dict__, "name": "Acme Corporation"})
+        updated = Company(**{**sample_company.__dict__, "name": "Tyrell Corporation"})
         second_id = db.upsert_company(updated)
         assert first_id == second_id
-        assert db.get_company(first_id).name == "Acme Corporation"
+        assert db.get_company(first_id).name == "Tyrell Corporation"
 
     def test_reimport_applies_a_real_classification_to_an_existing_unknown_company(
         self, db: Database, sample_company: Company

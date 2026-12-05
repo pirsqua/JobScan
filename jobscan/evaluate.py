@@ -56,12 +56,12 @@ def _now() -> datetime:
 # The model can't be made to sample deterministically (temperature is deprecated for it), so a
 # posting judged once can be dropped by one unlucky sample of a label that sits right on the
 # shortlist line. Two such near-misses get one more evaluation, keeping the more favourable:
-# - a borderline judged not worth applying. Observed: the same LaunchDarkly posting, same rubric,
+# - a borderline judged not worth applying. Observed: the same posting, same rubric,
 #   came back not-worth-applying twice and worth-applying once in three runs.
 # - an attractive verdict taken off the shortlist only by the frontend-share or working-hours gate
 #   (see reports.data._section_from_verdict). Measured 2026-11-05: re-running 40 shortlisted
 #   postings three times each, the frontend gate rejected a run of three whose other runs were
-#   shortlisted (DoubleVerify, Syllo, SeatGeek), with no second look.
+#   shortlisted, with no second look.
 # A clear reject (a failed hard filter, a missing required skill) gets none.
 _VERDICT_RANK = {
     Verdict.REJECT: 0,

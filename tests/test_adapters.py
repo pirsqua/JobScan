@@ -12,7 +12,6 @@ from jobscan.adapters.avature import AvatureAdapter
 from jobscan.adapters.bamboohr import BambooHRAdapter
 from jobscan.adapters.base import AdapterError
 from jobscan.adapters.directemployers import DirectEmployersAdapter
-from jobscan.adapters.esri import EsriAdapter
 from jobscan.adapters.gem import GemAdapter
 from jobscan.adapters.greenhouse import GreenhouseAdapter
 from jobscan.adapters.icims import ICIMSAdapter
@@ -49,7 +48,7 @@ def http_client():
 class TestGreenhouseAdapter:
     @respx.mock
     def test_parses_jobs_and_salary_metadata_hint(self, http_client):
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/cyberdyne/jobs").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -58,9 +57,9 @@ class TestGreenhouseAdapter:
                             "id": 1001,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/jobs/1001",
+                            "absolute_url": "https://cyberdyne.example/jobs/1001",
                             "content": "<p>Join our backend team.</p>",
-                            "metadata": [{"name": "Salary Range", "value": "$170,000 - $210,000"}],
+                            "metadata": [{"name": "Salary Range", "value": "$200,000 - $240,000"}],
                             "departments": [{"name": "Engineering"}],
                             "updated_at": "2026-08-01T00:00:00Z",
                         }
@@ -70,18 +69,18 @@ class TestGreenhouseAdapter:
             )
         )
         adapter = GreenhouseAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("cyberdyne"))
         assert len(postings) == 1
         posting = postings[0]
         assert posting.source_job_id == "1001"
         assert posting.title == "Senior Backend Engineer"
-        assert "170,000" in posting.description_html
+        assert "200,000" in posting.description_html
 
     @respx.mock
     def test_entity_escaped_content_is_unescaped_so_the_pay_range_parses(
         self, http_client, settings, sample_company
     ):
-        # Observed live (Posit, and ~460 other open Greenhouse postings): content arrives
+        # Observed live (~460 open Greenhouse postings): content arrives
         # entity-escaped, and left that way the tags survived HTML-to-text as literal text,
         # splitting the standard pay-range block so only the minimum was read — a $141.8K-$187.1K
         # band became a flat $141.8K and failed the salary floor.
@@ -90,7 +89,7 @@ class TestGreenhouseAdapter:
             '<span>$141,800</span><span class="divider">&mdash;</span><span>$187,110 USD</span>'
             "</div></div>"
         )
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/cyberdyne/jobs").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -99,7 +98,7 @@ class TestGreenhouseAdapter:
                             "id": 7,
                             "title": "Senior Software Engineer",
                             "location": {"name": "USA - Remote"},
-                            "absolute_url": "https://acme.example.com/jobs/7",
+                            "absolute_url": "https://cyberdyne.example/jobs/7",
                             "content": escaped,
                         }
                     ]
@@ -107,7 +106,7 @@ class TestGreenhouseAdapter:
             )
         )
         sample_company.id = 1
-        posting = next(iter(GreenhouseAdapter(http_client).fetch_postings("acme")))
+        posting = next(iter(GreenhouseAdapter(http_client).fetch_postings("cyberdyne")))
         job = normalize_posting(posting, sample_company, settings)
         assert "<span" not in job.description_text
         assert (job.salary_min, job.salary_max) == (141800, 187110)
@@ -134,7 +133,7 @@ class TestGreenhouseAdapter:
     def test_null_metadata_and_departments_do_not_fail_validation(self, http_client):
         # Observed live: some real Greenhouse boards send an explicit JSON null (not an omitted
         # key) for these fields when there's nothing to report, rather than an empty list.
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/cyberdyne/jobs").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -143,7 +142,7 @@ class TestGreenhouseAdapter:
                             "id": 42,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/jobs/42",
+                            "absolute_url": "https://cyberdyne.example/jobs/42",
                             "content": "<p>Join us.</p>",
                             "metadata": None,
                             "departments": None,
@@ -153,7 +152,7 @@ class TestGreenhouseAdapter:
             )
         )
         adapter = GreenhouseAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("cyberdyne"))
         assert len(postings) == 1
         assert postings[0].source_job_id == "42"
 
@@ -161,7 +160,7 @@ class TestGreenhouseAdapter:
     def test_list_valued_metadata_value_does_not_fail_validation(self, http_client):
         # Observed live: Greenhouse custom fields (e.g. a multi-select "Office Locations" field)
         # can have a list value, not just a scalar string/number.
-        respx.get("https://boards-api.greenhouse.io/v1/boards/acme/jobs").mock(
+        respx.get("https://boards-api.greenhouse.io/v1/boards/cyberdyne/jobs").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -170,7 +169,7 @@ class TestGreenhouseAdapter:
                             "id": 43,
                             "title": "Senior Backend Engineer",
                             "location": {"name": "Remote - US"},
-                            "absolute_url": "https://acme.example.com/jobs/43",
+                            "absolute_url": "https://cyberdyne.example/jobs/43",
                             "content": "<p>Join us.</p>",
                             "metadata": [
                                 {"name": "Office Locations", "value": ["Seattle", "Remote"]}
@@ -182,14 +181,14 @@ class TestGreenhouseAdapter:
             )
         )
         adapter = GreenhouseAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("cyberdyne"))
         assert len(postings) == 1
 
 
 class TestAshbyAdapter:
     @respx.mock
     def test_parses_jobs_with_compensation(self, http_client):
-        respx.get("https://api.ashbyhq.com/posting-api/job-board/acme").mock(
+        respx.get("https://api.ashbyhq.com/posting-api/job-board/nakatomi").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -202,8 +201,8 @@ class TestAshbyAdapter:
                             "workplaceType": "Remote",
                             "employmentType": "FullTime",
                             "descriptionPlain": "Build our platform.",
-                            "jobUrl": "https://jobs.ashbyhq.com/acme/abc-123",
-                            "applyUrl": "https://jobs.ashbyhq.com/acme/abc-123/apply",
+                            "jobUrl": "https://jobs.ashbyhq.com/nakatomi/abc-123",
+                            "applyUrl": "https://jobs.ashbyhq.com/nakatomi/abc-123/apply",
                             "department": "Engineering",
                             "publishedAt": "2026-08-01T00:00:00Z",
                             "compensation": {"compensationTierSummary": "$180K – $230K"},
@@ -213,7 +212,7 @@ class TestAshbyAdapter:
             )
         )
         adapter = AshbyAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("nakatomi"))
         assert len(postings) == 1
         posting = postings[0]
         assert posting.workplace_type == WorkplaceType.REMOTE
@@ -232,7 +231,7 @@ class TestAshbyAdapter:
                 **fields,
             }
 
-        respx.get("https://api.ashbyhq.com/posting-api/job-board/acme").mock(
+        respx.get("https://api.ashbyhq.com/posting-api/job-board/nakatomi").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -251,7 +250,9 @@ class TestAshbyAdapter:
                 },
             )
         )
-        postings = {p.source_job_id: p for p in AshbyAdapter(http_client).fetch_postings("acme")}
+        postings = {
+            p.source_job_id: p for p in AshbyAdapter(http_client).fetch_postings("nakatomi")
+        }
         assert postings["plain"].description_text.endswith("Compensation: $180K - $230K")
         assert postings["html"].description_html.endswith("<p>Compensation: $185K - $235K</p>")
 
@@ -266,7 +267,7 @@ class TestAshbyAdapter:
 
     @respx.mock
     def test_workplace_type_wins_over_misleading_is_remote(self, http_client):
-        # Observed live (Plaid): isRemote=True on Hybrid postings located at "San Francisco HQ".
+        # Observed live: isRemote=True on Hybrid postings located at "San Francisco HQ".
         # Trusting isRemote let them through as ambiguous-remote; workplaceType says Hybrid.
         def job(job_id, **fields):
             return {
@@ -276,7 +277,7 @@ class TestAshbyAdapter:
                 **fields,
             }
 
-        respx.get("https://api.ashbyhq.com/posting-api/job-board/acme").mock(
+        respx.get("https://api.ashbyhq.com/posting-api/job-board/nakatomi").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -288,7 +289,9 @@ class TestAshbyAdapter:
                 },
             )
         )
-        postings = {p.source_job_id: p for p in AshbyAdapter(http_client).fetch_postings("acme")}
+        postings = {
+            p.source_job_id: p for p in AshbyAdapter(http_client).fetch_postings("nakatomi")
+        }
         assert postings["hybrid"].workplace_type == WorkplaceType.HYBRID
         assert (
             postings["no-type-remote"].workplace_type is None
@@ -299,7 +302,7 @@ class TestAshbyAdapter:
 class TestLeverAdapter:
     @respx.mock
     def test_parses_jobs_with_structured_salary(self, http_client):
-        respx.get("https://api.lever.co/v0/postings/acme").mock(
+        respx.get("https://api.lever.co/v0/postings/vandelay").mock(
             return_value=httpx.Response(
                 200,
                 json=[
@@ -314,7 +317,7 @@ class TestLeverAdapter:
                         "workplaceType": "remote",
                         "description": "<p>About the role</p>",
                         "lists": [{"text": "Requirements", "content": "<ul><li>SQL</li></ul>"}],
-                        "hostedUrl": "https://jobs.lever.co/acme/lev-1",
+                        "hostedUrl": "https://jobs.lever.co/vandelay/lev-1",
                         "salaryRange": {
                             "min": 160000,
                             "max": 200000,
@@ -327,7 +330,7 @@ class TestLeverAdapter:
             )
         )
         adapter = LeverAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("vandelay"))
         assert len(postings) == 1
         posting = postings[0]
         assert posting.salary_min == 160000
@@ -341,7 +344,7 @@ class TestLeverAdapter:
         # descriptionPlain covers only the description — observed live: pay written in a
         # "Compensation & Benefits" list section read as "no salary published", and the
         # requirements lists never reached the evaluation.
-        respx.get("https://api.lever.co/v0/postings/acme").mock(
+        respx.get("https://api.lever.co/v0/postings/vandelay").mock(
             return_value=httpx.Response(
                 200,
                 json=[
@@ -362,18 +365,18 @@ class TestLeverAdapter:
                             },
                         ],
                         "additional": "<p>We are an equal opportunity employer.</p>",
-                        "hostedUrl": "https://jobs.lever.co/acme/lev-3",
+                        "hostedUrl": "https://jobs.lever.co/vandelay/lev-3",
                     }
                 ],
             )
         )
-        posting = next(iter(LeverAdapter(http_client).fetch_postings("acme")))
+        posting = next(iter(LeverAdapter(http_client).fetch_postings("vandelay")))
         company = Company(
-            name="Acme",
+            name="Vandelay",
             domain=None,
             careers_url=None,
             ats_type=AtsType.LEVER,
-            board_id="acme",
+            board_id="vandelay",
             id=1,
         )
         job = normalize_posting(posting, company, settings)
@@ -396,17 +399,17 @@ class TestLeverAdapter:
                 "id": job_id,
                 "text": f"Engineer {job_id}",
                 "categories": {"location": "Remote - US"},
-                "hostedUrl": f"https://jobs.lever.co/acme/{job_id}",
+                "hostedUrl": f"https://jobs.lever.co/vandelay/{job_id}",
             }
 
-        route = respx.get("https://api.lever.co/v0/postings/acme")
+        route = respx.get("https://api.lever.co/v0/postings/vandelay")
         route.side_effect = [
             httpx.Response(200, json=[make_job("1"), make_job("2")]),
             httpx.Response(200, json=[make_job("3")]),
         ]
 
         adapter = LeverAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("vandelay"))
         assert [p.source_job_id for p in postings] == ["1", "2", "3"]
         assert route.call_count == 2
 
@@ -432,7 +435,7 @@ class TestLeverAdapter:
     def test_null_categories_and_lists_do_not_fail_validation(self, http_client):
         # categories/lists are typed Optional defensively, matching the same "APIs send explicit
         # null instead of omitting the key" pattern found live on Greenhouse boards.
-        respx.get("https://api.lever.co/v0/postings/acme").mock(
+        respx.get("https://api.lever.co/v0/postings/vandelay").mock(
             return_value=httpx.Response(
                 200,
                 json=[
@@ -441,13 +444,13 @@ class TestLeverAdapter:
                         "text": "Backend Engineer",
                         "categories": None,
                         "lists": None,
-                        "hostedUrl": "https://jobs.lever.co/acme/lev-2",
+                        "hostedUrl": "https://jobs.lever.co/vandelay/lev-2",
                     }
                 ],
             )
         )
         adapter = LeverAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("vandelay"))
         assert len(postings) == 1
         assert postings[0].source_job_id == "lev-2"
         assert postings[0].location_raw is None
@@ -455,8 +458,8 @@ class TestLeverAdapter:
 
 
 class TestWorkdayAdapter:
-    LIST_URL = "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Acme/jobs"
-    DETAIL_URL = "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Acme/job/US-Remote/Senior-Backend-Engineer_JR1"
+    LIST_URL = "https://stark.wd1.myworkdayjobs.com/wday/cxs/stark/Stark/jobs"
+    DETAIL_URL = "https://stark.wd1.myworkdayjobs.com/wday/cxs/stark/Stark/job/US-Remote/Senior-Backend-Engineer_JR1"
 
     @respx.mock
     def test_fetches_detail_only_for_engineering_titles(self, http_client):
@@ -491,14 +494,14 @@ class TestWorkdayAdapter:
                         "location": "US Remote",
                         "timeType": "Full time",
                         "jobReqId": "JR1",
-                        "externalUrl": "https://acme.wd1.myworkdayjobs.com/Acme/job/1",
+                        "externalUrl": "https://stark.wd1.myworkdayjobs.com/Stark/job/1",
                     }
                 },
             )
         )
 
         adapter = WorkdayAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme/wd1/Acme"))
+        postings = list(adapter.fetch_postings("stark/wd1/Stark"))
 
         assert detail_route.call_count == 1
         assert len(postings) == 1
@@ -541,7 +544,7 @@ class TestWorkdayAdapter:
         )
 
         adapter = WorkdayAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme/wd1/Acme"))
+        postings = list(adapter.fetch_postings("stark/wd1/Stark"))
 
         assert list_route.call_count == 2
         assert len(postings) == 3
@@ -550,7 +553,7 @@ class TestWorkdayAdapter:
     def test_pagination_stops_at_reported_total_even_if_pages_never_go_short(
         self, http_client, monkeypatch
     ):
-        # Observed live (Motorola Solutions): past the real end of results, this API doesn't
+        # Observed live: past the real end of results, this API doesn't
         # return a short/empty page to signal "done" — it wraps around and re-serves page 1
         # forever, with `total` still reported normally. Without using `total` to stop, this
         # loops until MAX_PAGES (or forever, before that backstop existed).
@@ -585,7 +588,7 @@ class TestWorkdayAdapter:
         )
 
         adapter = WorkdayAdapter(http_client)
-        list(adapter.fetch_postings("acme/wd1/Acme"))
+        list(adapter.fetch_postings("stark/wd1/Stark"))
 
         # Stops after offset reaches total=4 (2 pages of 2), not MAX_PAGES.
         assert list_route.call_count == 2
@@ -624,7 +627,7 @@ class TestWorkdayAdapter:
         )
 
         adapter = WorkdayAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme/wd1/Acme"))
+        postings = list(adapter.fetch_postings("stark/wd1/Stark"))
 
         assert list_route.call_count == 2
         assert len(postings) == 3
@@ -662,7 +665,7 @@ class TestWorkdayAdapter:
         )
 
         adapter = WorkdayAdapter(http_client)
-        list(adapter.fetch_postings("acme/wd1/Acme"))
+        list(adapter.fetch_postings("stark/wd1/Stark"))
 
         assert list_route.call_count == 3
 
@@ -686,7 +689,7 @@ class TestWorkdayAdapter:
         respx.get(self.DETAIL_URL).mock(return_value=httpx.Response(404))
 
         adapter = WorkdayAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme/wd1/Acme"))
+        postings = list(adapter.fetch_postings("stark/wd1/Stark"))
         assert postings == []
 
     @respx.mock
@@ -694,15 +697,15 @@ class TestWorkdayAdapter:
         respx.post(self.LIST_URL).mock(return_value=httpx.Response(500))
         adapter = WorkdayAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme/wd1/Acme"))
+            list(adapter.fetch_postings("stark/wd1/Stark"))
 
     def test_malformed_board_id_raises_adapter_error(self, http_client):
         with pytest.raises(AdapterError):
-            list(WorkdayAdapter(http_client).fetch_postings("acme"))
+            list(WorkdayAdapter(http_client).fetch_postings("stark"))
 
     def test_board_id_with_blank_segment_raises_adapter_error(self, http_client):
         with pytest.raises(AdapterError):
-            list(WorkdayAdapter(http_client).fetch_postings("acme//Acme"))
+            list(WorkdayAdapter(http_client).fetch_postings("stark//Stark"))
 
     @respx.mock
     def test_board_id_query_string_becomes_applied_facets(self, http_client):
@@ -737,7 +740,7 @@ class TestWorkdayAdapter:
         adapter = WorkdayAdapter(http_client)
         postings = list(
             adapter.fetch_postings(
-                "acme/wd1/Acme?locationCountry=US1&locationCountry=CA2&jobFamilyGroup=ENG"
+                "stark/wd1/Stark?locationCountry=US1&locationCountry=CA2&jobFamilyGroup=ENG"
             )
         )
 
@@ -750,8 +753,8 @@ class TestWorkdayAdapter:
 
 
 class TestJobviteAdapter:
-    LIST_URL = "https://jobs.jobvite.com/acme"
-    DETAIL_URL = "https://jobs.jobvite.com/acme/job/abc123"
+    LIST_URL = "https://jobs.jobvite.com/wayne"
+    DETAIL_URL = "https://jobs.jobvite.com/wayne/job/abc123"
 
     LIST_HTML = """
     <html><body>
@@ -759,7 +762,7 @@ class TestJobviteAdapter:
         <table class="jv-job-list">
             <tbody>
                 <tr>
-                    <td class="jv-job-list-name"><a href="/acme/job/abc123">Senior Backend Engineer</a></td>
+                    <td class="jv-job-list-name"><a href="/wayne/job/abc123">Senior Backend Engineer</a></td>
                     <td class="jv-job-list-location">United States</td>
                 </tr>
             </tbody>
@@ -768,7 +771,7 @@ class TestJobviteAdapter:
         <table class="jv-job-list">
             <tbody>
                 <tr>
-                    <td class="jv-job-list-name"><a href="/acme/job/xyz789">Account Executive</a></td>
+                    <td class="jv-job-list-name"><a href="/wayne/job/xyz789">Account Executive</a></td>
                     <td class="jv-job-list-location">Remote</td>
                 </tr>
             </tbody>
@@ -804,7 +807,7 @@ class TestJobviteAdapter:
         )
 
         adapter = JobviteAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("wayne"))
 
         assert detail_route.call_count == 1
         assert len(postings) == 1
@@ -830,7 +833,7 @@ class TestJobviteAdapter:
                         "baseSalary": {
                             "@type": "MonetaryAmount",
                             "currency": "USD",
-                            "value": {"@type": "QuantitativeValue", "minValue": "170000", "maxValue": "210000", "unitText": "YEAR"}
+                            "value": {"@type": "QuantitativeValue", "minValue": "200000", "maxValue": "240000", "unitText": "YEAR"}
                         }
                     }"""
                 ),
@@ -838,12 +841,12 @@ class TestJobviteAdapter:
         )
 
         adapter = JobviteAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("wayne"))
 
         assert len(postings) == 1
         posting = postings[0]
-        assert posting.salary_min == 170000
-        assert posting.salary_max == 210000
+        assert posting.salary_min == 200000
+        assert posting.salary_max == 240000
         assert posting.salary_currency == "USD"
         assert posting.salary_period == "year"
         assert posting.salary_source == SalarySource.STRUCTURED
@@ -872,7 +875,7 @@ class TestJobviteAdapter:
         )
 
         adapter = JobviteAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("wayne"))
 
         assert postings[0].salary_source == SalarySource.NONE
         assert postings[0].salary_min is None
@@ -887,13 +890,13 @@ class TestJobviteAdapter:
                 200,
                 text=self.detail_html(
                     json_ld="""{"@type": "JobPosting", "title": "Senior Backend Engineer", "description": "<p>Real.</p>"}""",
-                    extra_blocks='<script type="application/ld+json">{"@type": "Organization", "name": "Acme"}</script>',
+                    extra_blocks='<script type="application/ld+json">{"@type": "Organization", "name": "Wayne"}</script>',
                 ),
             )
         )
 
         adapter = JobviteAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("wayne"))
 
         assert len(postings) == 1
         assert "Real." in postings[0].description_html
@@ -906,7 +909,7 @@ class TestJobviteAdapter:
         )
 
         adapter = JobviteAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("wayne"))
         assert postings == []
 
     @respx.mock
@@ -914,7 +917,7 @@ class TestJobviteAdapter:
         respx.get(self.LIST_URL).mock(return_value=httpx.Response(500))
         adapter = JobviteAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("wayne"))
 
     @respx.mock
     def test_multi_node_location_whitespace_is_collapsed(self, http_client):
@@ -924,7 +927,7 @@ class TestJobviteAdapter:
         list_html = """
         <html><body>
             <table class="jv-job-list"><tbody><tr>
-                <td class="jv-job-list-name"><a href="/acme/job/abc123">Senior Backend Engineer</a></td>
+                <td class="jv-job-list-name"><a href="/wayne/job/abc123">Senior Backend Engineer</a></td>
                 <td class="jv-job-list-location">
                     Stockholm,
                     Sweden
@@ -943,13 +946,13 @@ class TestJobviteAdapter:
         )
 
         adapter = JobviteAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("wayne"))
         assert postings[0].location_raw == "Stockholm, Sweden"
 
 
 class TestJazzHRAdapter:
-    LIST_URL = "https://acme.applytojob.com/apply/jobs/"
-    DETAIL_URL = "https://acme.applytojob.com/apply/jobs/details/abc123"
+    LIST_URL = "https://siriuscybernetics.applytojob.com/apply/jobs/"
+    DETAIL_URL = "https://siriuscybernetics.applytojob.com/apply/jobs/details/abc123"
 
     LIST_HTML = """
     <html><body>
@@ -974,7 +977,7 @@ class TestJazzHRAdapter:
     def detail_html(json_ld: str) -> str:
         return f"""
         <html><head>
-        <script type="application/ld+json">{{"@type": "Organization", "name": "Acme"}}</script>
+        <script type="application/ld+json">{{"@type": "Organization", "name": "Sirius Cybernetics"}}</script>
         <script type="application/ld+json">{json_ld}</script>
         </head><body>Detail page</body></html>
         """
@@ -1003,7 +1006,7 @@ class TestJazzHRAdapter:
         )
 
         adapter = JazzHRAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("siriuscybernetics"))
 
         assert detail_route.call_count == 1
         assert len(postings) == 1
@@ -1021,7 +1024,7 @@ class TestJazzHRAdapter:
 
     @respx.mock
     def test_job_id_strips_trailing_query_string(self, http_client):
-        # Observed live (iManage): JazzHR list-page hrefs carry a trailing "?&" with no real
+        # Observed live: JazzHR list-page hrefs carry a trailing "?&" with no real
         # query params — the job id must come from the path, not a naive last-segment split.
         respx.get(self.LIST_URL).mock(return_value=httpx.Response(200, text=self.LIST_HTML))
         respx.get(self.DETAIL_URL).mock(
@@ -1033,12 +1036,12 @@ class TestJazzHRAdapter:
             )
         )
         adapter = JazzHRAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("siriuscybernetics"))
         assert postings[0].source_job_id == "abc123"
 
     @respx.mock
     def test_detail_missing_json_ld_falls_back_to_the_page_html(self, http_client):
-        # Observed live (iManage): some postings' detail pages only carry the Organization
+        # Observed live: some postings' detail pages only carry the Organization
         # ld+json block, with no JobPosting block at all — the rendered page still has the full
         # description, so the posting must not be silently dropped.
         respx.get(self.LIST_URL).mock(return_value=httpx.Response(200, text=self.LIST_HTML))
@@ -1051,7 +1054,7 @@ class TestJazzHRAdapter:
             )
         )
         adapter = JazzHRAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("siriuscybernetics"))
         assert len(postings) == 1
         assert postings[0].source_job_id == "abc123"
         assert postings[0].title == "Senior Backend Engineer"
@@ -1068,14 +1071,14 @@ class TestJazzHRAdapter:
             )
         )
         adapter = JazzHRAdapter(http_client)
-        assert list(adapter.fetch_postings("acme")) == []
+        assert list(adapter.fetch_postings("siriuscybernetics")) == []
 
     @respx.mock
     def test_list_http_error_raises_adapter_error(self, http_client):
         respx.get(self.LIST_URL).mock(return_value=httpx.Response(500))
         adapter = JazzHRAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("siriuscybernetics"))
 
     @respx.mock
     def test_no_jobs_table_returns_empty(self, http_client):
@@ -1083,12 +1086,12 @@ class TestJazzHRAdapter:
             return_value=httpx.Response(200, text="<html><body>No board here.</body></html>")
         )
         adapter = JazzHRAdapter(http_client)
-        assert list(adapter.fetch_postings("acme")) == []
+        assert list(adapter.fetch_postings("siriuscybernetics")) == []
 
 
 class TestICIMSAdapter:
-    SEARCH_URL = "https://uscareers-acme.icims.com/jobs/search"
-    DETAIL_URL = "https://uscareers-acme.icims.com/jobs/101/senior-backend-engineer/job"
+    SEARCH_URL = "https://uscareers-tessier-ashpool.icims.com/jobs/search"
+    DETAIL_URL = "https://uscareers-tessier-ashpool.icims.com/jobs/101/senior-backend-engineer/job"
 
     @staticmethod
     def row(job_id: str, title: str, location: str) -> str:
@@ -1100,7 +1103,7 @@ class TestICIMSAdapter:
                 <span>{location}</span>
             </div>
             <div class="col-xs-12 title">
-                <a class="iCIMS_Anchor" href="https://uscareers-acme.icims.com/jobs/{job_id}/{slug}/job?in_iframe=1"
+                <a class="iCIMS_Anchor" href="https://uscareers-tessier-ashpool.icims.com/jobs/{job_id}/{slug}/job?in_iframe=1"
                    title="{job_id} - {title}"><span class="sr-only field-label">Title</span><h3>{title}</h3></a>
             </div>
         </div>
@@ -1145,7 +1148,7 @@ class TestICIMSAdapter:
             )
         )
 
-        postings = list(ICIMSAdapter(http_client).fetch_postings("uscareers-acme"))
+        postings = list(ICIMSAdapter(http_client).fetch_postings("uscareers-tessier-ashpool"))
 
         assert detail_route.call_count == 1
         assert len(postings) == 1
@@ -1182,11 +1185,11 @@ class TestICIMSAdapter:
         respx.get(self.DETAIL_URL).mock(
             return_value=httpx.Response(200, text=self.detail_page("Senior Backend Engineer"))
         )
-        respx.get("https://uscareers-acme.icims.com/jobs/202/senior-data-engineer/job").mock(
-            return_value=httpx.Response(200, text=self.detail_page("Senior Data Engineer"))
-        )
+        respx.get(
+            "https://uscareers-tessier-ashpool.icims.com/jobs/202/senior-data-engineer/job"
+        ).mock(return_value=httpx.Response(200, text=self.detail_page("Senior Data Engineer")))
 
-        postings = list(ICIMSAdapter(http_client).fetch_postings("uscareers-acme"))
+        postings = list(ICIMSAdapter(http_client).fetch_postings("uscareers-tessier-ashpool"))
 
         assert requested == ["0", "1"]
         assert [p.source_job_id for p in postings] == ["101", "202"]
@@ -1204,236 +1207,25 @@ class TestICIMSAdapter:
         respx.get(self.DETAIL_URL).mock(
             return_value=httpx.Response(200, text="<html><body>Gone.</body></html>")
         )
-        assert list(ICIMSAdapter(http_client).fetch_postings("uscareers-acme")) == []
+        assert list(ICIMSAdapter(http_client).fetch_postings("uscareers-tessier-ashpool")) == []
 
     @respx.mock
     def test_list_http_error_raises_adapter_error(self, http_client):
         respx.get(self.SEARCH_URL).mock(return_value=httpx.Response(500))
         with pytest.raises(AdapterError):
-            list(ICIMSAdapter(http_client).fetch_postings("uscareers-acme"))
+            list(ICIMSAdapter(http_client).fetch_postings("uscareers-tessier-ashpool"))
 
     @respx.mock
     def test_portal_with_no_listings_returns_empty(self, http_client):
         respx.get(self.SEARCH_URL).mock(
             return_value=httpx.Response(200, text="<html><body>Search jobs</body></html>")
         )
-        assert list(ICIMSAdapter(http_client).fetch_postings("uscareers-acme")) == []
-
-
-class FakeRenderer:
-    """Stands in for the real Playwright-backed renderer in tests — see EsriAdapter.__init__."""
-
-    def __init__(self, text: str = "Full rendered description.", raise_for: set[str] | None = None):
-        self.text = text
-        self.raise_for = raise_for or set()
-        self.rendered_urls: list[str] = []
-        self.closed = False
-
-    def render(self, url: str) -> str:
-        self.rendered_urls.append(url)
-        if url in self.raise_for:
-            raise RuntimeError("simulated render failure")
-        return self.text
-
-    def close(self) -> None:
-        self.closed = True
-
-
-def esri_hit(
-    title: str, job_id: str, job_title: str | None = None, locations: str | None = None
-) -> dict:
-    meta = {}
-    if job_title is not None:
-        meta["JobTitle"] = job_title
-    if locations is not None:
-        meta["locations"] = locations
-    return {
-        "doc": {
-            "displayurl": f"https://www.esri.com/careers/{job_id}",
-            "title": title,
-            "metaFields": meta,
-        }
-    }
-
-
-class TestEsriAdapter:
-    SEARCH_URL = "https://esearchapi.esri.com/search"
-
-    @respx.mock
-    def test_fetches_detail_only_for_engineering_titles(self, http_client):
-        respx.post(self.SEARCH_URL).mock(
-            return_value=httpx.Response(
-                200,
-                json={
-                    "search": {
-                        "count": 2,
-                        "hits": [
-                            esri_hit(
-                                "Software Development Engineer II Job | Esri Career Opportunity",
-                                "1001",
-                                job_title="Software Development Engineer II",
-                                locations="Redlands-CA",
-                            ),
-                            esri_hit(
-                                "Account Executive Job | Esri Career Opportunity",
-                                "1002",
-                                job_title="Account Executive",
-                            ),
-                        ],
-                    }
-                },
-            )
-        )
-        renderer = FakeRenderer(text="Full job description text.")
-        adapter = EsriAdapter(http_client, renderer=renderer)
-        postings = list(adapter.fetch_postings("esri"))
-
-        assert len(renderer.rendered_urls) == 1
-        assert len(postings) == 1
-        posting = postings[0]
-        assert posting.source_job_id == "1001"
-        assert posting.title == "Software Development Engineer II"
-        assert posting.location_raw == "Redlands, CA"
-        assert posting.description_text == "Full job description text."
-        # An injected renderer is caller-owned — the adapter doesn't close it.
-        assert renderer.closed is False
-
-    @respx.mock
-    def test_falls_back_to_stripped_title_when_job_title_metafield_missing(self, http_client):
-        respx.post(self.SEARCH_URL).mock(
-            return_value=httpx.Response(
-                200,
-                json={
-                    "search": {
-                        "count": 1,
-                        "hits": [
-                            esri_hit(
-                                "Senior Software Engineer Job | Esri Career Opportunity", "2001"
-                            )
-                        ],
-                    }
-                },
-            )
-        )
-        adapter = EsriAdapter(http_client, renderer=FakeRenderer())
-        postings = list(adapter.fetch_postings("esri"))
-        assert postings[0].title == "Senior Software Engineer"
-
-    @respx.mock
-    def test_list_valued_metafield_does_not_crash(self, http_client):
-        # Observed live elsewhere (Greenhouse): a metadata field can come back as a list instead
-        # of a bare string.
-        hit = esri_hit(
-            "Software Engineer Job | Esri Career Opportunity", "3001", job_title="Software Engineer"
-        )
-        hit["doc"]["metaFields"]["locations"] = ["Redlands-CA"]
-        respx.post(self.SEARCH_URL).mock(
-            return_value=httpx.Response(200, json={"search": {"count": 1, "hits": [hit]}})
-        )
-        adapter = EsriAdapter(http_client, renderer=FakeRenderer())
-        postings = list(adapter.fetch_postings("esri"))
-        assert postings[0].location_raw == "Redlands, CA"
-
-    @respx.mock
-    def test_pagination_stops_at_reported_count(self, http_client, monkeypatch):
-        import jobscan.adapters.esri as esri_module
-
-        monkeypatch.setattr(esri_module, "PAGE_SIZE", 1)
-
-        route = respx.post(self.SEARCH_URL)
-        route.side_effect = [
-            httpx.Response(
-                200,
-                json={
-                    "search": {
-                        "count": 2,
-                        "hits": [
-                            esri_hit(
-                                "Software Engineer I Job | Esri Career Opportunity",
-                                "1",
-                                job_title="Software Engineer I",
-                            )
-                        ],
-                    }
-                },
-            ),
-            httpx.Response(
-                200,
-                json={
-                    "search": {
-                        "count": 2,
-                        "hits": [
-                            esri_hit(
-                                "Software Engineer II Job | Esri Career Opportunity",
-                                "2",
-                                job_title="Software Engineer II",
-                            )
-                        ],
-                    }
-                },
-            ),
-        ]
-        adapter = EsriAdapter(http_client, renderer=FakeRenderer())
-        postings = list(adapter.fetch_postings("esri"))
-
-        assert route.call_count == 2
-        assert len(postings) == 2
-
-    @respx.mock
-    def test_render_failure_is_skipped_not_fatal(self, http_client):
-        respx.post(self.SEARCH_URL).mock(
-            return_value=httpx.Response(
-                200,
-                json={
-                    "search": {
-                        "count": 1,
-                        "hits": [
-                            esri_hit(
-                                "Software Engineer Job | Esri Career Opportunity",
-                                "9001",
-                                job_title="Software Engineer",
-                            )
-                        ],
-                    }
-                },
-            )
-        )
-        renderer = FakeRenderer(raise_for={"https://www.esri.com/careers/9001"})
-        adapter = EsriAdapter(http_client, renderer=renderer)
-        postings = list(adapter.fetch_postings("esri"))
-        assert postings == []
-
-    @respx.mock
-    def test_search_http_error_raises_adapter_error(self, http_client):
-        respx.post(self.SEARCH_URL).mock(return_value=httpx.Response(500))
-        adapter = EsriAdapter(http_client, renderer=FakeRenderer())
-        with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("esri"))
-
-    @respx.mock
-    def test_owned_renderer_is_closed_after_fetch(self, http_client, monkeypatch):
-        import jobscan.adapters.esri as esri_module
-
-        respx.post(self.SEARCH_URL).mock(
-            return_value=httpx.Response(200, json={"search": {"count": 0, "hits": []}})
-        )
-
-        created = {}
-
-        class FakeOwnedRenderer(FakeRenderer):
-            def __init__(self):
-                super().__init__()
-                created["instance"] = self
-
-        monkeypatch.setattr(esri_module, "_PlaywrightRenderer", FakeOwnedRenderer)
-        adapter = EsriAdapter(http_client)  # no renderer injected -> adapter creates + owns one
-        list(adapter.fetch_postings("esri"))
-        assert created["instance"].closed is True
+        assert list(ICIMSAdapter(http_client).fetch_postings("uscareers-tessier-ashpool")) == []
 
 
 class TestSmartRecruitersAdapter:
-    LIST_URL = "https://api.smartrecruiters.com/v1/companies/acme/postings"
-    DETAIL_URL = "https://api.smartrecruiters.com/v1/companies/acme/postings/sr-1"
+    LIST_URL = "https://api.smartrecruiters.com/v1/companies/tyrell/postings"
+    DETAIL_URL = "https://api.smartrecruiters.com/v1/companies/tyrell/postings/sr-1"
 
     @respx.mock
     def test_fetches_detail_only_for_engineering_titles_with_compensation(self, http_client):
@@ -1459,8 +1251,8 @@ class TestSmartRecruitersAdapter:
                     "department": {"label": "Engineering"},
                     "typeOfEmployment": {"label": "Full-time"},
                     "releasedDate": "2026-08-01T00:00:00.000Z",
-                    "postingUrl": "https://jobs.smartrecruiters.com/acme/sr-1",
-                    "applyUrl": "https://jobs.smartrecruiters.com/acme/sr-1/apply",
+                    "postingUrl": "https://jobs.smartrecruiters.com/tyrell/sr-1",
+                    "applyUrl": "https://jobs.smartrecruiters.com/tyrell/sr-1/apply",
                     "jobAd": {
                         "sections": {
                             "jobDescription": {
@@ -1484,7 +1276,7 @@ class TestSmartRecruitersAdapter:
         )
 
         adapter = SmartRecruitersAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("tyrell"))
 
         assert detail_route.call_count == 1
         assert len(postings) == 1
@@ -1497,8 +1289,8 @@ class TestSmartRecruitersAdapter:
         assert posting.employment_type_raw == "Full-time"
         assert "Build our platform" in posting.description_html
         assert "5+ years backend" in posting.description_html
-        assert posting.posting_url == "https://jobs.smartrecruiters.com/acme/sr-1"
-        assert posting.apply_url == "https://jobs.smartrecruiters.com/acme/sr-1/apply"
+        assert posting.posting_url == "https://jobs.smartrecruiters.com/tyrell/sr-1"
+        assert posting.apply_url == "https://jobs.smartrecruiters.com/tyrell/sr-1/apply"
         assert posting.salary_min == 160000
         assert posting.salary_max == 200000
         assert posting.salary_currency == "USD"
@@ -1528,7 +1320,7 @@ class TestSmartRecruitersAdapter:
             )
         )
         adapter = SmartRecruitersAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("tyrell"))
         assert postings[0].salary_period == "hour"
 
     @respx.mock
@@ -1542,7 +1334,7 @@ class TestSmartRecruitersAdapter:
             return_value=httpx.Response(200, json={"id": "sr-1", "name": "Backend Engineer"})
         )
         adapter = SmartRecruitersAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("tyrell"))
         assert postings[0].salary_source == SalarySource.NONE
         assert postings[0].salary_min is None
 
@@ -1562,7 +1354,7 @@ class TestSmartRecruitersAdapter:
         )
 
         adapter = SmartRecruitersAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme?country=us"))
+        postings = list(adapter.fetch_postings("tyrell?country=us"))
 
         assert seen == ["us"]
         assert detail_route.call_count == 1
@@ -1587,7 +1379,7 @@ class TestSmartRecruitersAdapter:
         )
 
         adapter = SmartRecruitersAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("tyrell"))
 
         assert list_route.call_count == 2
         assert len(postings) == 3
@@ -1606,7 +1398,7 @@ class TestSmartRecruitersAdapter:
         respx.get(self.DETAIL_URL).mock(return_value=httpx.Response(404))
 
         adapter = SmartRecruitersAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("tyrell"))
         assert postings == []
 
     @respx.mock
@@ -1616,21 +1408,21 @@ class TestSmartRecruitersAdapter:
         )
         adapter = SmartRecruitersAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("tyrell"))
 
     @respx.mock
     def test_list_http_error_raises_adapter_error(self, http_client):
         respx.get(self.LIST_URL).mock(return_value=httpx.Response(500))
         adapter = SmartRecruitersAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("tyrell"))
 
     @respx.mock
     def test_network_error_raises_adapter_error(self, http_client):
         respx.get(self.LIST_URL).mock(side_effect=httpx.ConnectTimeout("timed out"))
         adapter = SmartRecruitersAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("tyrell"))
 
 
 def avature_detail_html(
@@ -1670,9 +1462,9 @@ def avature_detail_html(
 
 
 class TestAvatureAdapter:
-    BOARD_ID = "jobs.example.com/en_US/externaljobs"
-    LIST_URL = "https://jobs.example.com/en_US/externaljobs/SearchJobs/"
-    DETAIL_URL = "https://jobs.example.com/en_US/externaljobs/JobDetail/1001"
+    BOARD_ID = "jobs.cyberdyne.example/en_US/externaljobs"
+    LIST_URL = "https://jobs.cyberdyne.example/en_US/externaljobs/SearchJobs/"
+    DETAIL_URL = "https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/1001"
 
     @respx.mock
     def test_fetches_detail_only_for_engineering_titles(self, http_client):
@@ -1681,11 +1473,11 @@ class TestAvatureAdapter:
                 200,
                 text="""
                 <article class="article article--result">
-                  <div class="article__header__text__title"><a href="https://jobs.example.com/en_US/externaljobs/JobDetail/1001">Senior Backend Engineer</a></div>
+                  <div class="article__header__text__title"><a href="https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/1001">Senior Backend Engineer</a></div>
                   <span class="list-item-location">Remote - US</span>
                 </article>
                 <article class="article article--result">
-                  <div class="article__header__text__title"><a href="https://jobs.example.com/en_US/externaljobs/JobDetail/1002">Account Executive</a></div>
+                  <div class="article__header__text__title"><a href="https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/1002">Account Executive</a></div>
                   <span class="list-item-location">New York</span>
                 </article>
                 """,
@@ -1710,7 +1502,7 @@ class TestAvatureAdapter:
         assert "Build great backend systems" in posting.description_html
         assert (
             posting.apply_url
-            == "https://jobs.example.com/en_US/externaljobs/ApplicationMethods?folderId=1001"
+            == "https://jobs.cyberdyne.example/en_US/externaljobs/ApplicationMethods?folderId=1001"
         )
         assert posting.salary_source == SalarySource.NONE
 
@@ -1730,7 +1522,7 @@ class TestAvatureAdapter:
         def make_article(job_id: str) -> str:
             return f"""
             <article class="article article--result">
-              <div class="article__header__text__title"><a href="https://jobs.example.com/en_US/externaljobs/JobDetail/{job_id}">Software Engineer {job_id}</a></div>
+              <div class="article__header__text__title"><a href="https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/{job_id}">Software Engineer {job_id}</a></div>
               <span class="list-item-location">Remote</span>
             </article>
             """
@@ -1764,7 +1556,7 @@ class TestAvatureAdapter:
         def make_article(job_id: str) -> str:
             return f"""
             <article class="article article--result">
-              <div class="article__header__text__title"><a href="https://jobs.example.com/en_US/externaljobs/JobDetail/{job_id}">Software Engineer {job_id}</a></div>
+              <div class="article__header__text__title"><a href="https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/{job_id}">Software Engineer {job_id}</a></div>
               <span class="list-item-location">Remote</span>
             </article>
             """
@@ -1800,7 +1592,7 @@ class TestAvatureAdapter:
                 200,
                 text="""
                 <article class="article article--result">
-                  <div class="article__header__text__title"><a href="https://jobs.example.com/en_US/externaljobs/JobDetail/1001">Senior Backend Engineer</a></div>
+                  <div class="article__header__text__title"><a href="https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/1001">Senior Backend Engineer</a></div>
                   <span class="list-item-location">Remote - US</span>
                 </article>
                 """,
@@ -1827,7 +1619,7 @@ class TestAvatureAdapter:
                 200,
                 text="""
                 <article class="article article--result">
-                  <div class="article__header__text__title"><a href="https://jobs.example.com/en_US/externaljobs/JobDetail/1001">Senior Backend Engineer</a></div>
+                  <div class="article__header__text__title"><a href="https://jobs.cyberdyne.example/en_US/externaljobs/JobDetail/1001">Senior Backend Engineer</a></div>
                   <span class="list-item-location">Remote - US</span>
                 </article>
                 """,
@@ -1846,7 +1638,7 @@ class TestAvatureAdapter:
         assert seen and all(s == (["812209"], ["102127", "102122"]) for s in seen)
         assert (
             postings[0].apply_url
-            == "https://jobs.example.com/en_US/externaljobs/ApplicationMethods?folderId=1001"
+            == "https://jobs.cyberdyne.example/en_US/externaljobs/ApplicationMethods?folderId=1001"
         )
 
     @respx.mock
@@ -1876,7 +1668,7 @@ def rippling_jobs_page(items: list[dict], page: int = 0, total_pages: int = 1) -
             "dehydratedState": {
                 "queries": [
                     {
-                        "queryKey": ["board", "acme", "job-posts", False, {"page": page}],
+                        "queryKey": ["board", "nakatomi", "job-posts", False, {"page": page}],
                         "state": {
                             "data": {"items": items, "page": page, "totalPages": total_pages}
                         },
@@ -1892,9 +1684,9 @@ def rippling_job_detail(job_post: dict) -> dict:
 
 
 class TestRipplingAdapter:
-    BOARD_URL = "https://ats.rippling.com/acme/jobs"
-    DATA_URL = "https://ats.rippling.com/_next/data/BUILD123/en-GB/acme/jobs.json"
-    DETAIL_URL = "https://ats.rippling.com/_next/data/BUILD123/en-GB/acme/jobs/job-1.json"
+    BOARD_URL = "https://ats.rippling.com/nakatomi/jobs"
+    DATA_URL = "https://ats.rippling.com/_next/data/BUILD123/en-GB/nakatomi/jobs.json"
+    DETAIL_URL = "https://ats.rippling.com/_next/data/BUILD123/en-GB/nakatomi/jobs/job-1.json"
 
     @respx.mock
     def test_fetches_detail_only_for_engineering_titles(self, http_client):
@@ -1927,14 +1719,14 @@ class TestRipplingAdapter:
                         "department": {"name": "Engineering"},
                         "employmentType": {"id": "Salaried, full-time", "label": "SALARIED_FT"},
                         "createdOn": "2026-09-01T00:00:00-07:00",
-                        "url": "https://ats.rippling.com/acme/jobs/job-1",
+                        "url": "https://ats.rippling.com/nakatomi/jobs/job-1",
                     }
                 ),
             )
         )
 
         adapter = RipplingAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("nakatomi"))
 
         assert detail_route.call_count == 1
         assert len(postings) == 1
@@ -1946,7 +1738,7 @@ class TestRipplingAdapter:
         assert posting.department == "Engineering"
         assert "About us" in posting.description_html
         assert "Build things" in posting.description_html
-        assert posting.posting_url == "https://ats.rippling.com/acme/jobs/job-1"
+        assert posting.posting_url == "https://ats.rippling.com/nakatomi/jobs/job-1"
         assert posting.published_at == "2026-09-01T00:00:00-07:00"
         assert posting.salary_source == SalarySource.NONE
 
@@ -1957,7 +1749,7 @@ class TestRipplingAdapter:
                 "name": "Senior Software Engineer",
                 "description": {"role": "<p>C# and .NET.</p>"},
                 "workLocations": ["Chicago, IL", "Remote (United States)"],
-                "url": "https://ats.rippling.com/acme/jobs/job-1",
+                "url": "https://ats.rippling.com/nakatomi/jobs/job-1",
                 "payRangeDetails": pay_range_details,
             }
         )
@@ -1972,18 +1764,18 @@ class TestRipplingAdapter:
             )
         )
         respx.get(self.DETAIL_URL).mock(return_value=httpx.Response(200, json=detail))
-        return next(iter(RipplingAdapter(http_client).fetch_postings("acme")))
+        return next(iter(RipplingAdapter(http_client).fetch_postings("nakatomi")))
 
     @respx.mock
     def test_structured_pay_bands_are_read_preferring_the_remote_one(self, http_client):
-        # Shape observed live on InRule's board: the bands appear nowhere in the description, so
+        # Shape observed live on one board: the bands appear nowhere in the description, so
         # ignoring them failed every posting as "no salary published".
         posting = self._crawl_one(
             http_client,
             self._detail_with_pay(
                 [
                     {
-                        "location": "Acme Chicago",
+                        "location": "Nakatomi Chicago",
                         "currency": "USD",
                         "frequency": "YEAR",
                         "rangeStart": 160000,
@@ -2083,7 +1875,7 @@ class TestRipplingAdapter:
         ]
 
         adapter = RipplingAdapter(http_client)
-        list(adapter.fetch_postings("acme"))
+        list(adapter.fetch_postings("nakatomi"))
 
         assert data_route.call_count == 2
 
@@ -2094,7 +1886,7 @@ class TestRipplingAdapter:
         )
         adapter = RipplingAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("nakatomi"))
 
     @respx.mock
     def test_missing_job_posts_query_raises_adapter_error(self, http_client):
@@ -2108,7 +1900,7 @@ class TestRipplingAdapter:
         )
         adapter = RipplingAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("nakatomi"))
 
     @respx.mock
     def test_detail_fetch_failure_is_skipped_not_fatal(self, http_client):
@@ -2123,7 +1915,7 @@ class TestRipplingAdapter:
         respx.get(self.DETAIL_URL).mock(return_value=httpx.Response(404))
 
         adapter = RipplingAdapter(http_client)
-        postings = list(adapter.fetch_postings("acme"))
+        postings = list(adapter.fetch_postings("nakatomi"))
         assert postings == []
 
     @respx.mock
@@ -2131,7 +1923,7 @@ class TestRipplingAdapter:
         respx.get(self.BOARD_URL).mock(return_value=httpx.Response(500))
         adapter = RipplingAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("nakatomi"))
 
     @respx.mock
     def test_data_endpoint_network_error_raises_adapter_error(self, http_client):
@@ -2141,7 +1933,7 @@ class TestRipplingAdapter:
         respx.get(self.DATA_URL).mock(side_effect=httpx.ConnectTimeout("timed out"))
         adapter = RipplingAdapter(http_client)
         with pytest.raises(AdapterError):
-            list(adapter.fetch_postings("acme"))
+            list(adapter.fetch_postings("nakatomi"))
 
 
 def workable_detail(shortcode: str, title: str, **overrides) -> dict:
@@ -2174,11 +1966,11 @@ def workable_detail(shortcode: str, title: str, **overrides) -> dict:
 
 
 class TestWorkableAdapter:
-    LIST_URL = "https://apply.workable.com/api/v3/accounts/fmx/jobs"
+    LIST_URL = "https://apply.workable.com/api/v3/accounts/tessier-ashpool/jobs"
 
     @staticmethod
     def detail_url(shortcode: str) -> str:
-        return f"https://apply.workable.com/api/v2/accounts/fmx/jobs/{shortcode}"
+        return f"https://apply.workable.com/api/v2/accounts/tessier-ashpool/jobs/{shortcode}"
 
     @respx.mock
     def test_pages_by_token_and_fetches_detail_only_for_engineering_titles(self, http_client):
@@ -2221,7 +2013,8 @@ class TestWorkableAdapter:
         )
 
         postings = sorted(
-            WorkableAdapter(http_client).fetch_postings("fmx"), key=lambda p: p.source_job_id
+            WorkableAdapter(http_client).fetch_postings("tessier-ashpool"),
+            key=lambda p: p.source_job_id,
         )
 
         assert [b.get("token") for b in bodies] == [None, "tok-2"]
@@ -2235,8 +2028,8 @@ class TestWorkableAdapter:
         assert posting.department == "Engineering"
         assert "Build our maintenance platform" in posting.description_html
         assert "5+ years .NET" in posting.description_html
-        assert posting.posting_url == "https://apply.workable.com/fmx/j/AAA/"
-        assert posting.apply_url == "https://apply.workable.com/fmx/j/AAA/apply/"
+        assert posting.posting_url == "https://apply.workable.com/tessier-ashpool/j/AAA/"
+        assert posting.apply_url == "https://apply.workable.com/tessier-ashpool/j/AAA/apply/"
         assert (
             posting.salary_min,
             posting.salary_max,
@@ -2266,7 +2059,7 @@ class TestWorkableAdapter:
             )
         )
 
-        (raw,) = WorkableAdapter(http_client).fetch_postings("fmx")
+        (raw,) = WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
         sample_company.id = 1
         job = normalize_posting(raw, sample_company, settings)
 
@@ -2309,7 +2102,10 @@ class TestWorkableAdapter:
             )
         )
 
-        by_id = {p.source_job_id: p for p in WorkableAdapter(http_client).fetch_postings("fmx")}
+        by_id = {
+            p.source_job_id: p
+            for p in WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
+        }
 
         assert (by_id["MON"].salary_min, by_id["MON"].salary_max, by_id["MON"].salary_period) == (
             144000,
@@ -2345,7 +2141,7 @@ class TestWorkableAdapter:
             )
         )
 
-        (posting,) = WorkableAdapter(http_client).fetch_postings("fmx")
+        (posting,) = WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
 
         assert posting.location_raw == "Columbus, Ohio, United States"
         assert posting.workplace_type == WorkplaceType.ONSITE
@@ -2371,13 +2167,13 @@ class TestWorkableAdapter:
             return_value=httpx.Response(200, json=workable_detail("BBB", "Software Developer"))
         )
 
-        assert [p.source_job_id for p in WorkableAdapter(http_client).fetch_postings("fmx")] == [
-            "BBB"
-        ]
+        assert [
+            p.source_job_id for p in WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
+        ] == ["BBB"]
 
     @respx.mock
     def test_a_transient_detail_failure_is_retried(self, http_client):
-        # Observed live: Siemens' Avature board timed out on ~5% of parallel detail requests.
+        # Observed live: one Avature board timed out on ~5% of parallel detail requests.
         respx.post(self.LIST_URL).mock(
             return_value=httpx.Response(
                 200, json={"results": [{"shortcode": "AAA", "title": "Software Developer"}]}
@@ -2391,7 +2187,7 @@ class TestWorkableAdapter:
         )
 
         adapter = WorkableAdapter(http_client)
-        postings = list(adapter.fetch_postings("fmx"))
+        postings = list(adapter.fetch_postings("tessier-ashpool"))
 
         assert route.call_count == 2
         assert [p.source_job_id for p in postings] == ["AAA"]
@@ -2408,13 +2204,13 @@ class TestWorkableAdapter:
 
         adapter = WorkableAdapter(http_client)
 
-        assert list(adapter.fetch_postings("fmx")) == []
+        assert list(adapter.fetch_postings("tessier-ashpool")) == []
         assert route.call_count == 3  # the first try and two retries
         assert adapter.incomplete is True
 
     @respx.mock
     def test_a_rate_limited_list_page_is_retried(self, http_client):
-        # Observed live: FMX's board answered 429 on four crawls and failed the whole board.
+        # Observed live: one Workable board answered 429 on four crawls and failed the whole board.
         route = respx.post(self.LIST_URL).mock(
             side_effect=[
                 httpx.Response(429, headers={"Retry-After": "1"}),
@@ -2427,17 +2223,17 @@ class TestWorkableAdapter:
             return_value=httpx.Response(200, json=workable_detail("AAA", "Software Developer"))
         )
 
-        assert [p.source_job_id for p in WorkableAdapter(http_client).fetch_postings("fmx")] == [
-            "AAA"
-        ]
+        assert [
+            p.source_job_id for p in WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
+        ] == ["AAA"]
         assert route.call_count == 2
 
     @respx.mock
     def test_unknown_account_is_an_adapter_error(self, http_client):
         respx.post(self.LIST_URL).mock(return_value=httpx.Response(404))
 
-        with pytest.raises(AdapterError, match="workable board 'fmx'"):
-            WorkableAdapter(http_client).fetch_postings("fmx")
+        with pytest.raises(AdapterError, match="workable board 'tessier-ashpool'"):
+            WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
 
     @respx.mock
     def test_unexpected_list_shape_is_an_adapter_error(self, http_client):
@@ -2446,21 +2242,21 @@ class TestWorkableAdapter:
         )
 
         with pytest.raises(AdapterError, match="unexpected response shape"):
-            WorkableAdapter(http_client).fetch_postings("fmx")
+            WorkableAdapter(http_client).fetch_postings("tessier-ashpool")
 
 
 def jibe_job(req_id: str, title: str, **overrides) -> dict:
     data = {
         "req_id": req_id,
         "title": title,
-        "description": "<p>Build GitHub.</p>",
+        "description": "<p>Build Skynet.</p>",
         "responsibilities": "<p>Ship features.</p>",
         "qualifications": "<p>5+ years backend.</p>",
         "location_name": "US Remote",
         "full_location": "United States",
         "employment_type": "FULL_TIME",
         "posted_date": "2026-10-09T16:45:00+0000",
-        "apply_url": f"https://careers-githubinc.icims.com/jobs/{req_id}/login",
+        "apply_url": f"https://careers-cyberdyne.icims.com/jobs/{req_id}/login",
         "salary_min_value": "0",
         "salary_max_value": "0",
     }
@@ -2468,7 +2264,7 @@ def jibe_job(req_id: str, title: str, **overrides) -> dict:
 
 
 class TestJibeAdapter:
-    URL = "https://www.github.careers/api/jobs"
+    URL = "https://careers.cyberdyne.example/api/jobs"
 
     @respx.mock
     def test_pages_until_total_count_and_reads_full_records(self, http_client):
@@ -2483,7 +2279,7 @@ class TestJibeAdapter:
             ]
         )
 
-        postings = list(JibeAdapter(http_client).fetch_postings("www.github.careers"))
+        postings = list(JibeAdapter(http_client).fetch_postings("careers.cyberdyne.example"))
 
         assert route.call_count == 2
         assert [p.source_job_id for p in postings] == ["1", "2"]
@@ -2491,17 +2287,19 @@ class TestJibeAdapter:
         assert posting.location_raw == "US Remote (United States)"
         assert posting.employment_type_raw == "Full-time"
         assert (
-            "Build GitHub" in posting.description_html
+            "Build Skynet" in posting.description_html
             and "5+ years backend" in posting.description_html
         )
-        assert posting.posting_url == "https://www.github.careers/jobs/1?lang=en-us"
-        assert posting.apply_url == "https://careers-githubinc.icims.com/jobs/1/login"
+        assert posting.posting_url == "https://careers.cyberdyne.example/jobs/1?lang=en-us"
+        assert posting.apply_url == "https://careers-cyberdyne.icims.com/jobs/1/login"
         assert posting.published_at == "2026-10-09T16:45:00+00:00"
         assert posting.salary_source == SalarySource.NONE  # "0" placeholders are not a salary
 
     @respx.mock
     def test_board_filters_are_forwarded_and_long_dates_parsed(self, http_client):
-        route = respx.get(self.URL.replace("www.github.careers", "careers.se.com")).mock(
+        route = respx.get(
+            self.URL.replace("careers.cyberdyne.example", "careers.wayne.example")
+        ).mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -2520,7 +2318,9 @@ class TestJibeAdapter:
             )
         )
 
-        (posting,) = JibeAdapter(http_client).fetch_postings("careers.se.com?country=United States")
+        (posting,) = JibeAdapter(http_client).fetch_postings(
+            "careers.wayne.example?country=United States"
+        )
 
         assert route.calls[0].request.url.params["country"] == "United States"
         assert posting.published_at == "2026-10-12T00:00:00"
@@ -2538,7 +2338,7 @@ class TestJibeAdapter:
                 200, json={"jobs": [jibe_job("1", "Senior Software Engineer")], "totalCount": 1}
             )
         )
-        (raw,) = JibeAdapter(http_client).fetch_postings("www.github.careers")
+        (raw,) = JibeAdapter(http_client).fetch_postings("careers.cyberdyne.example")
         sample_company.id = 1
 
         assert (
@@ -2552,7 +2352,7 @@ class TestJibeAdapter:
         )
 
         with pytest.raises(AdapterError, match="unexpected response shape"):
-            JibeAdapter(http_client).fetch_postings("www.github.careers")
+            JibeAdapter(http_client).fetch_postings("careers.cyberdyne.example")
 
 
 class TestOracleAdapter:
@@ -2693,27 +2493,29 @@ class TestDirectEmployersAdapter:
             ]
         )
 
-        postings = list(DirectEmployersAdapter(http_client).fetch_postings("careers.alaskaair.com"))
+        postings = list(
+            DirectEmployersAdapter(http_client).fetch_postings("careers.nakatomi.example")
+        )
 
         assert {call.request.headers["x-origin"] for call in route.calls} == {
-            "careers.alaskaair.com"
+            "careers.nakatomi.example"
         }
         assert [call.request.url.params["page"] for call in route.calls] == ["1", "2"]
         assert [p.source_job_id for p in postings] == ["ABC", "DEF"]
-        assert postings[0].posting_url == "https://careers.alaskaair.com/ABC/job/"
+        assert postings[0].posting_url == "https://careers.nakatomi.example/ABC/job/"
         assert postings[0].location_raw == "Seatac, WA"
         assert "$138,500" in postings[0].description_html
 
 
 class TestPinpointAdapter:
-    URL = "https://infor.pinpointhq.com/postings.json"
+    URL = "https://vandelay.pinpointhq.com/postings.json"
 
     @staticmethod
     def posting(**overrides) -> dict:
         posting = {
             "id": "1",
             "title": "Senior Software Engineer",
-            "url": "https://careers.infor.com/en/postings/abc",
+            "url": "https://careers.vandelay.example/en/postings/abc",
             "description": "<p>Build ERP.</p>",
             "key_responsibilities": "<p>Own services.</p>",
             "skills_knowledge_expertise": "<p>C#.</p>",
@@ -2752,7 +2554,7 @@ class TestPinpointAdapter:
             )
         )
 
-        hybrid, remote = PinpointAdapter(http_client).fetch_postings("infor")
+        hybrid, remote = PinpointAdapter(http_client).fetch_postings("vandelay")
 
         assert hybrid.location_raw == "Atlanta, Georgia"
         assert hybrid.workplace_type == WorkplaceType.HYBRID
@@ -2785,7 +2587,7 @@ class TestPinpointAdapter:
             )
         )
 
-        (posting,) = PinpointAdapter(http_client).fetch_postings("infor")
+        (posting,) = PinpointAdapter(http_client).fetch_postings("vandelay")
 
         assert posting.salary_source == SalarySource.NONE
         assert posting.salary_min is None
@@ -2794,19 +2596,19 @@ class TestPinpointAdapter:
     def test_unknown_company_is_an_adapter_error(self, http_client):
         respx.get(self.URL).mock(return_value=httpx.Response(404))
 
-        with pytest.raises(AdapterError, match="pinpoint board 'infor'"):
-            PinpointAdapter(http_client).fetch_postings("infor")
+        with pytest.raises(AdapterError, match="pinpoint board 'vandelay'"):
+            PinpointAdapter(http_client).fetch_postings("vandelay")
 
 
 class TestGemAdapter:
-    URL = "https://api.gem.com/job_board/v0/acme/job_posts/"
+    URL = "https://api.gem.com/job_board/v0/wayne/job_posts/"
 
     @staticmethod
     def post(**overrides) -> dict:
         post = {
             "id": "am9icG9zdDox",
             "title": " Senior Backend Engineer — Platform ",
-            "absolute_url": "https://jobs.gem.com/acme/am9icG9zdDox",
+            "absolute_url": "https://jobs.gem.com/wayne/am9icG9zdDox",
             "content": "<h3>Description</h3><p>Build APIs. $180,000 - $220,000.</p>",
             "content_plain": "Description\nBuild APIs.",
             "location": {"name": "United States - Remote"},
@@ -2841,7 +2643,7 @@ class TestGemAdapter:
             )
         )
 
-        remote, office = GemAdapter(http_client).fetch_postings("acme")
+        remote, office = GemAdapter(http_client).fetch_postings("wayne")
 
         assert remote.title == "Senior Backend Engineer — Platform"
         assert remote.location_raw == "United States - Remote"
@@ -2850,7 +2652,7 @@ class TestGemAdapter:
         assert remote.department == "Engineering"
         assert remote.published_at == "2026-10-20T18:45:25.469Z"
         assert "$180,000 - $220,000" in remote.description_html
-        assert remote.posting_url == "https://jobs.gem.com/acme/am9icG9zdDox"
+        assert remote.posting_url == "https://jobs.gem.com/wayne/am9icG9zdDox"
         # An empty location falls back to the offices, by place where one is given.
         assert office.location_raw == "Seattle Hybrid; San Francisco, United States"
         assert office.workplace_type == WorkplaceType.ONSITE
@@ -2859,28 +2661,28 @@ class TestGemAdapter:
     def test_unknown_board_is_an_adapter_error(self, http_client):
         respx.get(self.URL).mock(return_value=httpx.Response(404))
 
-        with pytest.raises(AdapterError, match="gem board 'acme'"):
-            GemAdapter(http_client).fetch_postings("acme")
+        with pytest.raises(AdapterError, match="gem board 'wayne'"):
+            GemAdapter(http_client).fetch_postings("wayne")
 
     @respx.mock
     def test_an_unexpected_shape_is_an_adapter_error(self, http_client):
         respx.get(self.URL).mock(return_value=httpx.Response(200, json={"error": "no board"}))
 
         with pytest.raises(AdapterError, match="unexpected response shape"):
-            GemAdapter(http_client).fetch_postings("acme")
+            GemAdapter(http_client).fetch_postings("wayne")
 
 
 class TestBambooHRAdapter:
-    LIST_URL = "https://acme.bamboohr.com/careers/list"
+    LIST_URL = "https://stark.bamboohr.com/careers/list"
 
     @staticmethod
     def detail_url(job_id: str) -> str:
-        return f"https://acme.bamboohr.com/careers/{job_id}/detail"
+        return f"https://stark.bamboohr.com/careers/{job_id}/detail"
 
     @staticmethod
     def detail(job_id: str, title: str, **overrides) -> dict:
         opening = {
-            "jobOpeningShareUrl": f"https://acme.bamboohr.com/careers/{job_id}",
+            "jobOpeningShareUrl": f"https://stark.bamboohr.com/careers/{job_id}",
             "jobOpeningName": title,
             "description": "<p>Build the platform in Python.</p>",
             "compensation": None,
@@ -2936,14 +2738,14 @@ class TestBambooHRAdapter:
         )
         sales = respx.get(self.detail_url("395"))
 
-        remote, office = BambooHRAdapter(http_client).fetch_postings("acme")
+        remote, office = BambooHRAdapter(http_client).fetch_postings("stark")
 
         assert not sales.called  # the title gate runs before any detail request
         assert remote.source_job_id == "384"
         assert remote.location_raw == "Florida, United States"
         assert remote.workplace_type == WorkplaceType.REMOTE
         assert "Compensation: $150,000 - $180,000" in remote.description_html
-        assert remote.posting_url == "https://acme.bamboohr.com/careers/384"
+        assert remote.posting_url == "https://stark.bamboohr.com/careers/384"
         assert remote.employment_type_raw == "Full-Time"
         assert remote.published_at == "2026-06-26"
         # Only "1" is read as remote; anything else is left to the location and the text.
@@ -2959,12 +2761,12 @@ class TestBambooHRAdapter:
 
         adapter = BambooHRAdapter(http_client)
 
-        assert list(adapter.fetch_postings("acme")) == []
+        assert list(adapter.fetch_postings("stark")) == []
         assert adapter.incomplete is True
 
     @respx.mock
     def test_unknown_company_is_an_adapter_error(self, http_client):
         respx.get(self.LIST_URL).mock(return_value=httpx.Response(404))
 
-        with pytest.raises(AdapterError, match="bamboohr board 'acme'"):
-            BambooHRAdapter(http_client).fetch_postings("acme")
+        with pytest.raises(AdapterError, match="bamboohr board 'stark'"):
+            BambooHRAdapter(http_client).fetch_postings("stark")

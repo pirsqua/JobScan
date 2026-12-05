@@ -44,7 +44,7 @@ def settings(tmp_path: Path) -> Settings:
         # None by default so existing tests exercise the full-evaluation path unchanged; tests
         # covering triage explicitly override this with dataclasses.replace.
         triage_model=None,
-        min_base_salary=170000,
+        min_base_salary=200000,
         candidate_state="WA",
         candidate_state_name="Washington",
         log_level="WARNING",
@@ -71,10 +71,10 @@ def db(settings: Settings):
 @pytest.fixture()
 def sample_company() -> Company:
     return Company(
-        name="Acme Corp",
-        domain="acme.example.com",
-        careers_url="https://acme.example.com/careers",
+        name="Tyrell Corporation",
+        domain="tyrell.example",
+        careers_url="https://tyrell.example/careers",
         ats_type=AtsType.GREENHOUSE,
-        board_id="acme",
+        board_id="tyrell",
         discovery_source="test fixture",
     )

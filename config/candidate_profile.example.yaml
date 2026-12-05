@@ -17,8 +17,8 @@ certifications:
   - "AWS Certified Developer – Associate"
 
 work_history:
-  - Example Logistics (Denver) — Senior Software Engineer, 2020 to present.
-  - Example Retail Co. — Software Engineer, 2015 to 2020.
+  - Cyberdyne Systems (Denver) — Senior Software Engineer, 2020 to present.
+  - Nakatomi Trading — Software Engineer, 2015 to 2020.
 
 strongest_skills:
   - Approximately 10 years of general software-engineering experience
@@ -31,7 +31,7 @@ accomplishments:
     partners, cutting p95 latency from 2 seconds to 200 milliseconds."
   - "Carrier integrations: built and ran event-driven integrations with a dozen carrier APIs over
     SQS, including retries, idempotency and monitoring."
-  - "Example Retail Co.: maintained order-processing services and raised automated test coverage
+  - "Nakatomi Trading: maintained order-processing services and raised automated test coverage
     above 80%."
 
 # Listed on the resume without a project bullet above showing depth — credit as working

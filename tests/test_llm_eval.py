@@ -49,8 +49,8 @@ def make_job() -> JobPosting:
         description_text="We build our own SaaS platform using C# and Azure.",
         description_html=None,
         description_hash="hash1",
-        posting_url="https://acme.example.com/1",
-        apply_url="https://acme.example.com/1/apply",
+        posting_url="https://tyrell.example/1",
+        apply_url="https://tyrell.example/1/apply",
         department="Engineering",
         published_at=NOW,
         first_seen_at=NOW,
@@ -66,11 +66,11 @@ def make_job() -> JobPosting:
 def make_company() -> Company:
     return Company(
         id=1,
-        name="Acme Corp",
-        domain="acme.example.com",
+        name="Tyrell Corporation",
+        domain="tyrell.example",
         careers_url=None,
         ats_type=AtsType.GREENHOUSE,
-        board_id="acme",
+        board_id="tyrell",
     )
 
 
@@ -93,8 +93,8 @@ class TestJobEvaluation:
 
     def test_asks_for_structured_output_with_a_closed_all_required_schema(self, profile):
         # Structured outputs make the API guarantee a schema-valid answer — without an enforced
-        # schema the model once wrapped a whole evaluation in an extra {"evaluation": {...}} object
-        # (Lumos). No tool call: Sonnet 5.5 rejects a forced one.
+        # schema the model once wrapped a whole evaluation in an extra {"evaluation": {...}} object.
+        # No tool call: Sonnet 5.5 rejects a forced one.
         sdk = FakeSdkClient([json_response(VALID_EVALUATION)])
         client = AnthropicClient(api_key=None, model="test-model", client=sdk)
 
@@ -295,12 +295,12 @@ class TestJobEvaluation:
             evaluate_job(client, profile, make_company(), make_job())
 
     def test_schema_puts_the_analysis_before_the_verdict(self):
-        # With thinking off the model writes the JSON in schema order, so property order is reasoning order:
-        # with the verdict first, the model committed to "reject" for Pilot and only then found it
-        # had no reason to. Requirement wording must also precede its importance.
+        # With thinking off the model writes the JSON in schema order, so property order is
+        # reasoning order: with the verdict first, the model committed to "reject" for a posting and
+        # only then found it had no reason to. Requirement wording must also precede its importance.
         properties = list(JOB_EVALUATION_SCHEMA["properties"])
-        # What the job's work is comes before any requirement (observed: GitHub's npm team judged a
-        # plausible match off a qualifications list that accepted C#).
+        # What the job's work is comes before any requirement (observed: a JavaScript tooling team
+        # judged a plausible match off a qualifications list that accepted C#).
         assert properties[:4] == [
             "day_to_day_work",
             "work_fit",
@@ -325,7 +325,7 @@ class TestJobEvaluation:
         )
 
     def test_preferred_item_tagged_central_is_demoted_to_secondary(self, profile):
-        # Observed live (Posit): "Proficiency in either Go or Typescript ... are helpful for this
+        # Observed live: "Proficiency in either Go or Typescript ... are helpful for this
         # role" was scored as the role's central requirement, sinking an otherwise strong fit.
         item = dict(
             VALID_EVALUATION["requirement_evidence"][0],
@@ -383,8 +383,8 @@ class TestCompanyClassification:
         client = AnthropicClient(api_key=None, model="test-model", client=sdk)
         result, in_tok, _out_tok, cache_write_tok, cache_read_tok = classify_company(
             client,
-            "Acme Corp",
-            "acme.example.com",
+            "Tyrell Corporation",
+            "tyrell.example",
             "We build tools for developers.",
             "Join our engineering team.",
         )
@@ -407,11 +407,11 @@ class TestCompanyClassification:
         )
         client = AnthropicClient(api_key=None, model="test-model", client=sdk)
         with pytest.raises(LlmCallError):
-            classify_company(client, "Acme Corp", "acme.example.com", "", "")
+            classify_company(client, "Tyrell Corporation", "tyrell.example", "", "")
 
     @respx.mock
     def test_homepage_text_is_the_visible_copy_without_scripts_navigation_or_footer(self):
-        respx.get("https://acme.example.com/").mock(
+        respx.get("https://tyrell.example/").mock(
             return_value=httpx.Response(
                 200,
                 text=(
@@ -420,9 +420,7 @@ class TestCompanyClassification:
             )
         )
         with httpx.Client() as client:
-            assert (
-                fetch_homepage_text(client, "acme.example.com") == "We build tools for developers."
-            )
+            assert fetch_homepage_text(client, "tyrell.example") == "We build tools for developers."
             assert fetch_homepage_text(client, None) == ""
 
 

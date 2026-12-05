@@ -14,7 +14,7 @@ from tests.fakes import seed_company, seed_job, strong_match_client
 
 class TestReports:
     def test_markdown_report_renders_without_evaluations(self, db: Database, settings):
-        seed_job(db, settings, seed_company(db, "Acme Corp"))
+        seed_job(db, settings, seed_company(db, "Tyrell Corporation"))
         data = assemble_report_data(db, settings)
         markdown = render_markdown(data)
         assert "Run statistics" in markdown
@@ -26,7 +26,7 @@ class TestReports:
         # Evaluations are cached by description text, so a re-crawl that reveals a fact the
         # verdict never saw (here: the role is actually hybrid) leaves the old strong_match in
         # place. The report must re-check the facts rather than trust the cached verdict.
-        company = seed_company(db, "Acme Corp")
+        company = seed_company(db, "Tyrell Corporation")
         seed_job(db, settings, company)
         evaluate_all(db, settings, client=strong_match_client())
         assert assemble_report_data(db, settings).best_bets
@@ -35,61 +35,63 @@ class TestReports:
         assert assemble_report_data(db, settings).best_bets == []
 
     def test_markdown_report_lists_recommendation_after_evaluation(self, db: Database, settings):
-        seed_job(db, settings, seed_company(db, "Acme Corp"))
+        seed_job(db, settings, seed_company(db, "Tyrell Corporation"))
         eval_stats = evaluate_all(db, settings, client=strong_match_client())
 
         data = assemble_report_data(db, settings, evaluate_stats=eval_stats)
         markdown = render_markdown(data)
-        assert "Acme Corp" in markdown
+        assert "Tyrell Corporation" in markdown
         assert "strong_match" in markdown
 
         json_report = build_json_report(data)
-        assert json_report["best_bets"][0]["company"] == "Acme Corp"
+        assert json_report["best_bets"][0]["company"] == "Tyrell Corporation"
 
         csv_path = settings.output_dir / "report.csv"
         write_csv_report(data, csv_path)
         assert csv_path.exists()
-        assert "Acme Corp" in csv_path.read_text(encoding="utf-8")
+        assert "Tyrell Corporation" in csv_path.read_text(encoding="utf-8")
 
     def test_each_role_links_its_culture_grade_to_one_entry_per_employer(
         self, db: Database, settings
     ):
-        acme = seed_company(db, "acme corp")
-        seed_job(db, settings, acme)
+        tyrell = seed_company(db, "tyrell corporation")
+        seed_job(db, settings, tyrell)
         evaluate_all(db, settings, client=strong_match_client())
-        seed_job(db, settings, acme, "2", "Senior Platform Engineer")
+        seed_job(db, settings, tyrell, "2", "Senior Platform Engineer")
         evaluate_all(db, settings, client=strong_match_client())
-        beta = seed_company(db, "Beta Labs")
+        beta = seed_company(db, "Wayne Enterprises")
         seed_job(db, settings, beta, "3", "Backend Engineer")  # an id of its own: its URL is too
         evaluate_all(db, settings, client=strong_match_client())
 
-        acme.culture_score, acme.culture_confidence = 7.5, "medium"
-        acme.culture_basis, acme.culture_checked = "good — GD 4.2/75% (29)", date(2026, 11, 25)
-        db.upsert_company(acme)
+        tyrell.culture_score, tyrell.culture_confidence = 7.5, "medium"
+        tyrell.culture_basis, tyrell.culture_checked = "good — GD 4.2/75% (29)", date(2026, 11, 25)
+        db.upsert_company(tyrell)
         data = assemble_report_data(db, settings)
         markdown = render_markdown(data)
 
-        acme_line = f"- Culture: 7.5/10 (medium confidence) — [why](#culture-{acme.id})\n"
-        assert markdown.count(acme_line) == 2
+        tyrell_line = f"- Culture: 7.5/10 (medium confidence) — [why](#culture-{tyrell.id})\n"
+        assert markdown.count(tyrell_line) == 2
         assert markdown.count(f"- Culture: unscored — [why](#culture-{beta.id})\n") == 1
         culture = markdown.split("\n## Culture\n")[1].split("\n## ")[0]
         assert [line for line in culture.splitlines() if line.startswith("- ")] == [
             (
-                f'- <a id="culture-{acme.id}"></a>**acme corp** (7.5/10, medium confidence; '
+                f'- <a id="culture-{tyrell.id}"></a>**tyrell corporation** (7.5/10, medium confidence; '
                 "checked 2026-11-25): good — GD 4.2/75% (29)"
             ),
-            f'- <a id="culture-{beta.id}"></a>**Beta Labs**: not checked yet',
+            f'- <a id="culture-{beta.id}"></a>**Wayne Enterprises**: not checked yet',
         ]
 
         beta.culture_confidence, beta.culture_checked = "none", date(2026, 11, 27)
         beta.culture_basis = "unscored — no Glassdoor page"
         db.upsert_company(beta)
         assert (
-            f'- <a id="culture-{beta.id}"></a>**Beta Labs** (checked 2026-11-27): '
+            f'- <a id="culture-{beta.id}"></a>**Wayne Enterprises** (checked 2026-11-27): '
             "unscored — no Glassdoor page\n"
         ) in render_markdown(assemble_report_data(db, settings))
 
-        best = next(r for r in build_json_report(data)["best_bets"] if r["company"] == "acme corp")
+        best = next(
+            r for r in build_json_report(data)["best_bets"] if r["company"] == "tyrell corporation"
+        )
         assert (
             best["company_culture_score"],
             best["company_culture_confidence"],
@@ -103,12 +105,12 @@ class TestReports:
             "company,culture_score,culture_confidence,culture_basis,culture_checked,"
         )
         assert any(
-            row.startswith("acme corp,7.5,medium,good — GD 4.2/75% (29),2026-11-25,")
+            row.startswith("tyrell corporation,7.5,medium,good — GD 4.2/75% (29),2026-11-25,")
             for row in rows
         )
 
     def test_pool_is_partitioned_and_kept_apart_from_the_latest_run(self, db: Database, settings):
-        company = seed_company(db, "Acme Corp")
+        company = seed_company(db, "Tyrell Corporation")
         seed_job(db, settings, company)
         seed_job(db, settings, company, "2", "Backend Engineer", "No salary here.")
         evaluate_all(db, settings, client=strong_match_client())
@@ -154,7 +156,7 @@ class TestReports:
         ) in markdown
 
     def test_a_deactivated_companys_postings_leave_the_report(self, db: Database, settings):
-        company = seed_company(db, "Acme Corp")
+        company = seed_company(db, "Tyrell Corporation")
         seed_job(db, settings, company)
         evaluate_all(db, settings, client=strong_match_client())
         db.conn.execute("UPDATE companies SET active = 0 WHERE id = ?", (company.id,))

@@ -41,8 +41,8 @@ _TITLE_ABOVE_SENIOR_RE = re.compile(
 _DUAL_LEVEL_TITLE_RE = re.compile(
     r"\bsenior\s*(/|or|and|,)\s*staff\b|\bstaff\s*(/|or|and|,)\s*senior\b"
 )
-# A Staff-titled posting whose text hires at Senior too. Observed live: Twilio's "Staff Software
-# Engineer, Fraud" ("Hiring at either the Senior or Staff level") and GitLab's "Staff Backend
+# A Staff-titled posting whose text hires at Senior too. Observed live: a "Staff Software
+# Engineer, Fraud" ("Hiring at either the Senior or Staff level") and another "Staff Backend
 # Engineer" ("As a Senior or Staff Backend Engineer"). Only "or" and "/": "mentor Senior and Staff
 # engineers" is common and says nothing about the level being hired.
 _HIRES_AT_SENIOR_TOO_RE = re.compile(r"\bsenior\s*(/|or)\s*staff\b|\bstaff\s*(/|or)\s*senior\b")
@@ -54,11 +54,11 @@ _NOT_REMOTE_RE = re.compile(
     r"\b(located|based) in\b|\bresid\w*|open only to|only open to|eligib"
 )
 # A location quote that offers remote work, or binds only people near some office, isn't a
-# disqualifier. Observed live (SeatGeek): "as many days a week in the office as you'd like or 100%
-# remotely" was quoted as not_remote; (Discord) "Candidates in the San Francisco area are required
-# to be in the office 2 days a week" binds only SF locals; (Mesh) "Employees based in our San
-# Francisco, New York, and Bangalore hubs are expected to work from the office" skipped a posting
-# located "United States - Remote".
+# disqualifier. Observed live: "as many days a week in the office as you'd like or 100% remotely"
+# was quoted as not_remote; "Candidates in the San Francisco area are required to be in the office
+# 2 days a week" binds only SF locals; "Employees based in our San Francisco, New York, and
+# Bangalore hubs are expected to work from the office" skipped a posting located "United States -
+# Remote".
 _REMOTE_OFFERED_RE = re.compile(
     r"100% remote|fully remote|remote[- ]first|remote[- ]friendly|or (work )?remotely|work from anywhere|"
     r"#li-remote|remote (option|eligible)|"
@@ -67,12 +67,12 @@ _REMOTE_OFFERED_RE = re.compile(
     r"(are|will|must|should|is)|if you (live|are|reside)\b|local to"
 )
 # A quote that rules some places out disqualifies only when the candidate's state is one of them.
-# Observed live (Samsara): "a remote position open to candidates residing in the US except the San
-# Francisco Bay Metro Area, NYC Metro Area, and Washington, D.C. Metro Area" skipped as not_remote.
+# Observed live: "a remote position open to candidates residing in the US except the San Francisco
+# Bay Metro Area, NYC Metro Area, and Washington, D.C. Metro Area" skipped as not_remote.
 _EXCLUSION_RE = re.compile(
     r"except|exclud|not (eligible|available)|cannot|can't|unable to (hire|employ)"
 )
-# A time-zone quote that names the candidate's own zone isn't a disqualifier. Observed live (Scribe):
+# A time-zone quote that names the candidate's own zone isn't a disqualifier. Observed live:
 # "Remote based permanently in PST (Pacific Standard Time)" skipped as not_remote for a Seattle
 # candidate.
 _TIME_ZONE_RE = re.compile(r"time ?zone|\b(eastern|central|mountain|pacific)\b|\b[ecmp][sd]?t\b")

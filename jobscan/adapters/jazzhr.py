@@ -75,7 +75,7 @@ class JazzHRAdapter(SourceAdapter):
 
         detail = extract_job_posting_json_ld(response.text)
         if detail is None:
-            # Observed live (iManage): some detail pages carry only an Organization ld+json block.
+            # Observed live: some detail pages carry only an Organization ld+json block.
             # The same page still renders the full description, so read it from the HTML rather
             # than silently dropping the posting.
             posting = _posting_from_html(

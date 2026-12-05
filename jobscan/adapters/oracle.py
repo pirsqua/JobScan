@@ -4,9 +4,9 @@ The candidate-experience site reads two public REST resources on the tenant's Fu
 ``recruitingCEJobRequisitions`` (``finder=findReqs;siteNumber={site},limit,offset`` — titles,
 location and workplace type, ``TotalJobsCount`` overall) and ``recruitingCEJobRequisitionDetails``
 (``finder=ById;Id="{id}",siteNumber={site}`` — the full description, responsibilities and
-qualifications). Confirmed live on Akamai (host fa-extu-saasfaprod1.fa.ocs.oraclecloud.com, site
-CX_1) with no bot-gating — a check on 2026-10-06 had found its branded jobs page blocked; on
-2026-10-12 both the page and these resources answered plain requests.
+qualifications). Confirmed live on one tenant with no bot-gating — a check on 2026-10-06 had found
+its branded jobs page blocked; on 2026-10-12 both the page and these resources answered plain
+requests.
 
 ``board_id`` is "{fusion host}/{site number}". The list only carries titles, so the job-family
 title gate runs before the per-job detail fetch.

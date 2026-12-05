@@ -3,9 +3,9 @@
 Every request the crawl makes is a read — the POSTs are Workable's and Workday's job searches — so
 any of them can be sent again safely. Only failures that can clear up on their own are retried: a
 429, a 5xx, a timeout or a dropped connection. Over the first 64 crawls (3,687 board fetches), 5 of
-the 83 board failures were of that kind (FMX's Workable board answering 429 four times, Akamai's
-Oracle board a 503 once), and Siemens' Avature board times out on ~5% of its parallel detail
-requests, a different handful each run. The other 78 board failures were permanent (Workday boards
+the 83 board failures were of that kind (a Workable board answering 429 four times, an Oracle
+board a 503 once), and one Avature board times out on ~5% of its parallel detail requests, a
+different handful each run. The other 78 board failures were permanent (Workday boards
 that moved, board IDs that no longer exist), and retrying those would only slow the crawl down.
 
 A Cloudflare bot challenge (``cf-mitigated: challenge``, usually on a 429) isn't retried either: it

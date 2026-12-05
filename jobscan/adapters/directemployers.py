@@ -1,11 +1,10 @@
 """DirectEmployers career-microsite adapter.
 
-DirectEmployers Association builds careers sites for its member employers (Alaska Airlines'
-careers.alaskaair.com among them). Each site reads one shared search API,
-``GET https://prod-search-api.jobsyn.org/api/v1/solr/search?page={n}``, which picks the employer
-from the request's ``x-origin`` header — the site's own host — and returns full job records,
-description included, ten per page with a ``has_more_pages`` flag. Confirmed live on
-careers.alaskaair.com with no bot-gating.
+DirectEmployers Association builds careers sites for its member employers. Each site reads one
+shared search API, ``GET https://prod-search-api.jobsyn.org/api/v1/solr/search?page={n}``, which
+picks the employer from the request's ``x-origin`` header — the site's own host — and returns full
+job records, description included, ten per page with a ``has_more_pages`` flag. Confirmed live on
+one member's site with no bot-gating.
 
 ``board_id`` is the microsite's host. ``https://{host}/{guid}/job/`` redirects to the job's
 canonical page, so it serves as the posting URL.

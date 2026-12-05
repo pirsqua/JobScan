@@ -7,12 +7,12 @@ US-CA-San Francisco" — and a link to ``/jobs/{id}/{slug}/job``. ``in_iframe=1`
 listing the portal otherwise wraps in an iframe. Each detail page embeds a schema.org JobPosting
 JSON-LD block (full description, employment type, ``jobLocationType: TELECOMMUTE`` on remote
 roles), read with the shared ``jobscan.adapters.jsonld`` helper. Confirmed live with no
-bot-gating on Yelp (``uscareers-yelp``) and RealPage (``careers-realpagepms``).
+bot-gating on two companies' portals.
 
 ``board_id`` is the portal's subdomain, which varies per company and often per region
-(``uscareers-yelp`` vs ``cancareers-yelp``) — point it at the U.S. portal. Some iCIMS customers'
-classic portals list nothing at all (GitHub, DocuSign: their jobs are served through iCIMS's
-newer career-site front end instead, which this adapter doesn't read).
+(``uscareers-nakatomi`` vs ``cancareers-nakatomi``) — point it at the U.S. portal. Some iCIMS
+customers' classic portals list nothing at all: their jobs are served through iCIMS's newer
+career-site front end instead, which this adapter doesn't read (see ``jobscan.adapters.jibe``).
 
 As with Jobvite/JazzHR, the list page doesn't carry the full posting, so the job-family title
 gate runs before the per-posting detail fetch.

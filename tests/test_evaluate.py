@@ -229,7 +229,7 @@ class TestBatchedEvaluation:
 
     @respx.mock
     def test_a_company_classification_is_a_round_of_its_own(self, db: Database, settings):
-        respx.get("https://acme.example.com/").mock(
+        respx.get("https://tyrell.example/").mock(
             return_value=httpx.Response(200, text="<main>We build software.</main>")
         )
         company = seed_company(db, classification=CompanyClassification.UNKNOWN)
@@ -355,7 +355,7 @@ class TestEvaluateAll:
         assert stats.second_looks == 0
 
     # A strong match the frontend gate alone takes off the shortlist. Measured: re-running shortlisted
-    # postings, the gate flipped on runs of DoubleVerify, Syllo and SeatGeek, rejecting them.
+    # postings, the gate flipped on runs of three postings, rejecting them.
     FRONTEND_GATED: ClassVar[dict] = {**VALID_EVALUATION, "frontend_fit": "too_heavy"}
 
     @pytest.mark.parametrize(
@@ -463,8 +463,8 @@ class TestEvaluateAll:
     def test_same_description_with_other_details_is_judged_on_its_own(
         self, db: Database, settings, other
     ):
-        # Mesh posted one Senior Backend Engineer text in New York, San Francisco and "United States -
-        # Remote"; the remote copy carried the New York copy's hybrid rejection.
+        # An employer posted one Senior Backend Engineer text in New York, San Francisco and "United
+        # States - Remote"; the remote copy carried the New York copy's hybrid rejection.
         company = seed_company(db)
         same_description = "We build our own SaaS product. $180,000 - $220,000 per year."
         seed_job(db, settings, company, source_job_id="1", description=same_description)
@@ -682,7 +682,7 @@ class TestCompanyClassification:
     def test_a_company_classified_as_consulting_has_its_postings_rejected(
         self, db: Database, settings
     ):
-        respx.get("https://acme.example.com/").mock(
+        respx.get("https://tyrell.example/").mock(
             return_value=httpx.Response(200, text="<main>We staff your teams.</main>")
         )
         company = seed_company(db, classification=CompanyClassification.UNKNOWN)
@@ -711,7 +711,7 @@ class TestCompanyClassification:
     def test_a_failed_classification_never_rejects(self, db: Database, settings):
         # Neither an unreachable homepage nor an unusable answer is evidence of a staffing firm: the
         # posting goes on to its evaluation and the company stays unclassified.
-        respx.get("https://acme.example.com/").mock(return_value=httpx.Response(404))
+        respx.get("https://tyrell.example/").mock(return_value=httpx.Response(404))
         company = seed_company(db, classification=CompanyClassification.UNKNOWN)
         seed_job(db, settings, company)
         sdk = FakeSdkClient(
@@ -1001,7 +1001,7 @@ def triage_rubric(settings) -> str:
 
 class TestRubricVersion:
     """The cache is keyed by description hash, so without a rubric stamp a fix to the prompts or
-    profile would never reach a posting already judged (observed live: Posit's wrongful
+    profile would never reach a posting already judged (observed live: one posting's wrongful
     "not worth applying" would have stood forever after the rubric was corrected)."""
 
     def _evaluate_once(self, db, settings, input_dict=VALID_EVALUATION):

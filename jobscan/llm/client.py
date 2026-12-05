@@ -51,7 +51,7 @@ def strict_input_schema(schema: Any) -> Any:
     object closed (``additionalProperties: false``) with all its properties required (optional
     ones are already nullable via ``anyOf ... null``), unsupported keywords dropped. The API then
     guarantees the response matches — observed live before the schema was enforced, the model once
-    wrapped a whole evaluation in an extra ``{"evaluation": {...}}`` object (Lumos)."""
+    wrapped a whole evaluation in an extra ``{"evaluation": {...}}`` object."""
     if isinstance(schema, list):
         return [strict_input_schema(item) for item in schema]
     if not isinstance(schema, dict):

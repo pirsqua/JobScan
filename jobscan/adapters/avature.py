@@ -3,12 +3,12 @@
 Avature is a widely-used enterprise ATS. Several registry companies' Avature-hosted boards put
 their job search behind active reCAPTCHA gating (confirmed live via network capture) — those
 stay off-limits, consistent with this project's policy of never attempting to defeat deliberate
-anti-bot measures. But not every Avature tenant does this: Siemens Digital Industries Software's
-global board (hosted at jobs.siemens.com) serves the same job-search and job-detail pages as
-plain, unauthenticated, non-JS HTML with no captcha anywhere in the flow — confirmed live by
-submitting a real search and inspecting every request made. This adapter is for tenants like
-that one; a future tenant that turns out to be captcha-gated will simply fail this adapter's
-requests (plain 200s with no job markup, or a captcha challenge) and surface as a failed board.
+anti-bot measures. But not every Avature tenant does this: one large manufacturer's global board
+serves the same job-search and job-detail pages as plain, unauthenticated, non-JS HTML with no
+captcha anywhere in the flow — confirmed live by submitting a real search and inspecting every
+request made. This adapter is for tenants like that one; a future tenant that turns out to be
+captcha-gated will simply fail this adapter's requests (plain 200s with no job markup, or a
+captcha challenge) and surface as a failed board.
 
 List: ``GET https://{board_id}/SearchJobs/?listFilterMode=1&folderRecordsPerPage={PAGE_SIZE}&
 folderOffset={offset}``. The server ignores any requested page size and always returns
@@ -20,19 +20,20 @@ Detail: ``GET https://{board_id}/JobDetail/{id}``. Two HTML sections: a structur
 metadata block (identified by its "Job ID" field, rather than by a CSS class that may not be
 portal-specific) and one or more rich-text sections making up the actual description.
 
-``board_id`` encodes "{host}/{locale}/{portal path}" (e.g. "jobs.siemens.com/en_US/externaljobs")
-— unlike Workday, a single host+path prefix is enough to build every URL this adapter needs.
+``board_id`` encodes "{host}/{locale}/{portal path}" (e.g.
+"jobs.tyrell.example/en_US/externaljobs") — unlike Workday, a single host+path prefix is enough to
+build every URL this adapter needs.
 
 ``board_id`` may also carry a query string of the portal's own search filters, forwarded verbatim
 on every list request so the server does the narrowing (e.g.
-"jobs.siemens.com/en_US/externaljobs?42386[]=812209&42389[]=102127"). Field and option ids are
+"jobs.tyrell.example/en_US/externaljobs?42386[]=812209&42389[]=102127"). Field and option ids are
 opaque, tenant-specific values read from that portal's search form (its autocomplete options come
 from ``POST {portal}/_wizardPortalDatasetSingleColumnOptionsSearchApi``), so they live in the
-registry, not here. Confirmed live (Siemens): these filters work as plain stateless GET parameters,
+registry, not here. Confirmed live: these filters work as plain stateless GET parameters,
 multiple values for one field are OR'd, and country + field-of-work filters cut the list from
 ~2,000 postings to ~88.
 
-Siemens' global board alone has thousands of postings, and this tenant's server hard-codes
+That tenant's global board alone has thousands of postings, and its server hard-codes
 ``PAGE_SIZE`` at 6 regardless of what's requested (confirmed live) — sequential one-at-a-time
 pagination means hundreds of round trips. Both the list pagination and the per-posting detail
 fetches are independent requests (each page/detail only needs its own offset/id, not any other
@@ -58,7 +59,7 @@ from jobscan.models import AtsType, RawPosting, SalarySource
 from jobscan.parsing import parse_workplace_type
 
 PAGE_SIZE = 6
-# Confirmed live (Siemens DISW): the real end of the board is a page with 0 results, not a
+# Confirmed live: the real end of the board is a page with 0 results, not a
 # wraparound back to page 1 — but MAX_PAGES is still a hard backstop in case some other tenant's
 # board behaves like Workday's observed wraparound bug, so a bad signal can't hang the crawl.
 MAX_PAGES = 1000

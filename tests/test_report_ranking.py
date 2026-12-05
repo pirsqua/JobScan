@@ -3,7 +3,7 @@ regression fixtures for the two kinds of stretch the ranking rework was built ar
 
 TestRankingAndGrouping builds Evaluation objects directly (no LLM involved) to unit-test section
 placement and within-section sort order precisely. TestRegressionFixtures runs two stretches — a
-specialist data-engineering role, and RevenueCat's posting captured live — through the full
+specialist data-engineering role, and a posting captured live — through the full
 evaluate_all() pipeline with a mocked LLM response matching the scope-calibration spec's
 documented expected result, to prove the whole pipeline — not just the sort function — places
 them correctly.
@@ -262,8 +262,8 @@ class TestRankingAndGrouping:
 
     def test_compensation_breaks_ties_between_equally_credible_roles(self, db: Database, settings):
         company = seed_company(db)
-        lower_pay = seed_job(db, settings, company, "1", "Role Low Pay", "x", 175000, 175000)
-        higher_pay = seed_job(db, settings, company, "2", "Role High Pay", "x", 200000, 200000)
+        lower_pay = seed_job(db, settings, company, "1", "Role Low Pay", "x", 205000, 205000)
+        higher_pay = seed_job(db, settings, company, "2", "Role High Pay", "x", 230000, 230000)
         db.save_evaluation(
             make_evaluation(
                 lower_pay.id, Verdict.STRONG_MATCH, ScopeFit.AT_LEVEL, evidence_coverage_percent=85
@@ -310,7 +310,7 @@ class TestRankingAndGrouping:
         self, db: Database, settings
     ):
         company = seed_company(db)
-        best = seed_job(db, settings, company, "1", "At Level Role", "x", 175000, 175000)
+        best = seed_job(db, settings, company, "1", "At Level Role", "x", 205000, 205000)
         growth = seed_job(db, settings, company, "2", "One Step Up Role", "x", 260000, 300000)
         db.save_evaluation(
             make_evaluation(
@@ -333,7 +333,7 @@ class TestRankingAndGrouping:
 
 
 class TestScopeFollowsRequirementEvidence:
-    # Samsara's Software Engineer II: identical evidence on consecutive days, labelled one_step_up
+    # A Software Engineer II posting: identical evidence on consecutive days, labelled one_step_up
     # then at_level — Growth Bet, then Best Bet.
     @staticmethod
     def _gap() -> RequirementEvidence:
@@ -409,7 +409,7 @@ class TestScopeFollowsRequirementEvidence:
         assert self._section(db, settings) == "growth_bets"
 
     def test_staff_signals_never_force_a_drop(self, db: Database, settings):
-        # Standard Metrics: an at_level strong match whose staff list held "we do not have a QA team".
+        # An at_level strong match whose staff list held "we do not have a QA team".
         self._seed(
             db,
             settings,
@@ -429,8 +429,8 @@ class TestScopeFollowsRequirementEvidence:
 
 
 class TestTiersFollowWhatTheCandidateLacks:
-    # Observed: Affirm's "experience shipping web apps using declarative UI frameworks like React or
-    # Vue", filed as a secondary, weakly inferred requirement of a plausible_match at level, made a
+    # Observed: one posting's "experience shipping web apps using declarative UI frameworks like React
+    # or Vue", filed as a secondary, weakly inferred requirement of a plausible_match at level, made a
     # Best Bet of a frontend stretch — and Best Bets ran to 61.
     @staticmethod
     def _item(
@@ -529,8 +529,9 @@ class TestTiersFollowWhatTheCandidateLacks:
 
 
 class TestDayToDayWorkCapsTheTier:
-    # Observed: GitHub's npm team ("a full-stack software engineer" on "the open source tools that
-    # empower the JavaScript ecosystem") came out a plausible match because its list accepted C#.
+    # Observed: a JavaScript tooling team ("a full-stack software engineer" on "the open source
+    # tools that empower the JavaScript ecosystem") came out a plausible match because its list
+    # accepted C#.
     def _section(self, db, settings, work_fit) -> str:
         company = seed_company(db)
         job = seed_job(db, settings, company, "1", "Software Engineer III", "x", 190000, 230000)
@@ -588,7 +589,7 @@ class TestDayToDayWorkCapsTheTier:
 
 
 class TestWorkingHours:
-    # Observed live: 1Password's "ideally with the ability to work within Eastern Time hours" came
+    # Observed live: a posting's "ideally with the ability to work within Eastern Time hours" came
     # out a strong-match Best Bet for a Pacific-time candidate.
     QUOTE = "ideally with the ability to work within Eastern Time hours"
 
@@ -677,7 +678,7 @@ class TestFrontendFit:
 
 
 DATA_STRETCH_DESCRIPTION = (
-    "About Example Freight: we run the routing and billing platform behind thousands of "
+    "About Vandelay Industries: we run the routing and billing platform behind thousands of "
     "regional trucking fleets. About the Role: Foremost a software engineer. You exemplify high code "
     "quality and guide others, and have at least 5 years of industry experience as a data "
     "engineer or similar role. You are an expert in Python and possess fluency in SQL and have "
@@ -735,7 +736,7 @@ DATA_STRETCH_EXPECTED_RESPONSE = {
     "is_product_company": True,
     "compensation_assessment": "Published as total compensation ($165,000-$221,000), not a "
     "clear base salary figure. Treat as compensation-unverified under the strict base-salary "
-    "requirement despite the midpoint nominally clearing $170,000.",
+    "requirement despite the midpoint nominally clearing $200,000.",
     "remote_employment_verification": "Remote in the United States (also Canada/South America), "
     "no state-specific exclusion for Washington noted.",
     "day_to_day_work": "Building backend services.",
@@ -765,8 +766,8 @@ DATA_STRETCH_EXPECTED_RESPONSE = {
     "worth_applying": True,
 }
 
-REVENUECAT_DESCRIPTION = (
-    "RevenueCat gives app businesses the infrastructure and tools to build, run, and improve "
+STARK_DESCRIPTION = (
+    "Stark Industries gives app businesses the infrastructure and tools to build, run, and improve "
     "their monetization. We process $16B+ in annual purchase volume. We're a remote-first team "
     "of 150+ people across 25+ countries. The systems you'll build here manage billions of "
     "dollars and touch hundreds of millions of end users. THE ROLE: design, build, ship, and own "
@@ -780,7 +781,7 @@ REVENUECAT_DESCRIPTION = (
     "Compensation: $230K, Offers Equity."
 )
 
-REVENUECAT_EXPECTED_RESPONSE = {
+STARK_EXPECTED_RESPONSE = {
     "verdict": "borderline",
     "confidence": 0.55,
     "scope_fit": "two_plus_steps_up",
@@ -812,7 +813,7 @@ REVENUECAT_EXPECTED_RESPONSE = {
         "Systems manage billions of dollars and touch hundreds of millions of end users",
     ],
     "is_product_company": True,
-    "compensation_assessment": "Published as $230K flat, well above the $170,000 minimum — "
+    "compensation_assessment": "Published as $230K flat, well above the $200,000 minimum — "
     "compensation is not the blocker here, but per the compensation rule this does not "
     "compensate for the scope mismatch.",
     "remote_employment_verification": "Remote-first team, described as 'Americas' — plausibly open to Washington.",
@@ -903,7 +904,7 @@ SYNTHETIC_AT_LEVEL_EXPECTED_RESPONSE = {
     "hidden_staff_signals": [],
     "is_product_company": True,
     "compensation_assessment": "Published base salary range $175,000-$210,000, midpoint "
-    "$192,500, comfortably clears the $170,000 minimum.",
+    "$192,500, comfortably clears the $200,000 minimum.",
     "remote_employment_verification": "No location restriction noted; treated as open to Washington-based remote.",
     "day_to_day_work": "Building backend services.",
     "work_fit": "in_lane",
@@ -939,7 +940,7 @@ class TestRegressionFixtures:
     def test_data_engineering_stretch_lands_in_attractive_stretches_not_best_or_growth_bets(
         self, db: Database, settings
     ):
-        company = seed_company(db, "Example Freight")
+        company = seed_company(db, "Vandelay Industries")
         seed_job(
             db,
             settings,
@@ -970,24 +971,24 @@ class TestRegressionFixtures:
             == SpecialistTenureClassification.ADJACENT
         )
 
-    def test_revenuecat_lands_in_attractive_stretches_with_hidden_staff_signals(
+    def test_stark_lands_in_attractive_stretches_with_hidden_staff_signals(
         self, db: Database, settings
     ):
-        company = seed_company(db, "RevenueCat")
+        company = seed_company(db, "Stark Industries")
         seed_job(
             db,
             settings,
             company,
             "c6d43e21",
             "Senior Backend Engineer",
-            REVENUECAT_DESCRIPTION,
+            STARK_DESCRIPTION,
             230000,
             230000,
         )
         client = AnthropicClient(
             api_key=None,
             model="test-model",
-            client=FakeSdkClient([json_response(REVENUECAT_EXPECTED_RESPONSE)]),
+            client=FakeSdkClient([json_response(STARK_EXPECTED_RESPONSE)]),
         )
 
         evaluate_all(db, settings, client=client)
@@ -1029,10 +1030,10 @@ class TestRegressionFixtures:
     def test_synthetic_fixture_ranks_in_best_bets_above_both_higher_paying_stretches(
         self, db: Database, settings
     ):
-        """End-to-end proof of the spec's central anti-goal: RevenueCat ($230K) and Example Freight
-        must not outrank a genuinely at-level, lower-paying role — because they're not even in
-        the same report section."""
-        freight = seed_company(db, "Example Freight")
+        """End-to-end proof of the spec's central anti-goal: Stark Industries ($230K) and Vandelay
+        Industries must not outrank a genuinely at-level, lower-paying role — because they're not
+        even in the same report section."""
+        freight = seed_company(db, "Vandelay Industries")
         seed_job(
             db,
             settings,
@@ -1043,14 +1044,14 @@ class TestRegressionFixtures:
             165000,
             221000,
         )
-        revenuecat = seed_company(db, "RevenueCat")
+        stark = seed_company(db, "Stark Industries")
         seed_job(
             db,
             settings,
-            revenuecat,
+            stark,
             "c6d43e21",
             "Senior Backend Engineer",
-            REVENUECAT_DESCRIPTION,
+            STARK_DESCRIPTION,
             230000,
             230000,
         )
@@ -1072,7 +1073,7 @@ class TestRegressionFixtures:
             client=FakeSdkClient(
                 [
                     json_response(DATA_STRETCH_EXPECTED_RESPONSE),
-                    json_response(REVENUECAT_EXPECTED_RESPONSE),
+                    json_response(STARK_EXPECTED_RESPONSE),
                     json_response(SYNTHETIC_AT_LEVEL_EXPECTED_RESPONSE),
                 ]
             ),
@@ -1082,17 +1083,17 @@ class TestRegressionFixtures:
 
         assert [r.company.name for r in data.best_bets] == ["GoodFit Fintech"]
         assert {r.company.name for r in data.attractive_stretches} == {
-            "Example Freight",
-            "RevenueCat",
+            "Vandelay Industries",
+            "Stark Industries",
         }
 
         markdown = render_markdown(data)
         best_bets_index = markdown.index("## Best Bets")
         stretches_index = markdown.index("## Attractive Stretches")
         goodfit_index = markdown.index("GoodFit Fintech")
-        revenuecat_index = markdown.index("RevenueCat")
+        stark_index = markdown.index("Stark Industries")
         assert best_bets_index < stretches_index
         assert best_bets_index < goodfit_index < stretches_index
-        assert stretches_index < revenuecat_index
+        assert stretches_index < stark_index
         # Every shortlisted role carries its link, Stretches included (they once had none).
-        assert "- Apply: https://acme.example.com/jobs/c6d43e21/apply" in markdown[stretches_index:]
+        assert "- Apply: https://tyrell.example/jobs/c6d43e21/apply" in markdown[stretches_index:]

@@ -14,19 +14,19 @@ from jobscan.models import EmploymentType, RemoteScope, SalarySource, WorkplaceT
 
 HOURS_PER_YEAR = 2080
 
-# A period can stand in for the thousands comma: Grafana's "USD $154,445 - $185.334" read the top
-# as $185, and its roles were rejected as paying a flat $154,445.
+# A period can stand in for the thousands comma: one board's "USD $154,445 - $185.334" read the
+# top as $185, and its roles were rejected as paying a flat $154,445.
 _NUMBER = r"(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+(?![\d,])|\d{2,6})(?:\.\d+)?"
 _K_SUFFIX = r"\s?[kK]\b"
 
-# Optional unit annotation directly after a number, e.g. "$85/hr" or "$170,000/yr".
+# Optional unit annotation directly after a number, e.g. "$85/hr" or "$200,000/yr".
 _UNIT_SUFFIX = r"(?:\s?/\s?(?:hr|hour|yr|year))?"
 
-# "$170,000 - $210,000", "$170,000—$210,000 USD", "170,000 to 210,000", "$170K-$210K",
+# "$200,000 - $240,000", "$200,000—$240,000 USD", "200,000 to 240,000", "$200K-$240K",
 # "$85/hr - $100/hr", "USD $129,500.00 - USD $220,500.00 /Yr", "between $112,000 and $269,000",
-# "between $153,000 USD and $214,000 USD", "USD  174,986  - USD  209,983", "$170-210K".
+# "between $153,000 USD and $214,000 USD", "USD  174,986  - USD  209,983", "$200-240K".
 # "and" only separates a range after "between" — "$120,000 and a $40,000 bonus" is not a range.
-# A few words may sit between "between" and the first number, within the sentence: Relativity's
+# A few words may sit between "between" and the first number, within the sentence: one posting's
 # "between following values: $126,000 and $190,000" was read as a flat $126,000 and rejected.
 # Spacing is \s* throughout: ATS HTML-to-text often leaves double or non-breaking spaces around
 # the numbers, and a single-space pattern silently read those ranges as "no salary published".
@@ -103,7 +103,7 @@ def parse_salary_from_text(text: str | None) -> ParsedSalary:
         tuple[int, float, float, str | None, str]
     ] = []  # (score, min, max, currency, period)
     for match in _RANGE_RE.finditer(text):
-        # "$170-210K": the K written once applies to both ends.
+        # "$200-240K": the K written once applies to both ends.
         low_k = bool(
             match.group("low_k")
             or (match.group("high_k") and float(match.group("low").replace(",", "")) < 1000)
@@ -128,8 +128,8 @@ def parse_salary_from_text(text: str | None) -> ParsedSalary:
         )
 
     if candidates:
-        # Several ranges usually mean geographic pay zones, listed in no reliable order (Twilio
-        # lists its lowest zone first). The salary filter rejects on the range's maximum, so take
+        # Several ranges usually mean geographic pay zones, listed in no reliable order (some
+        # list their lowest zone first). The salary filter rejects on the range's maximum, so take
         # the highest-paying salary-context range: a zone the candidate can't get only costs an
         # LLM call, while rejecting on a lower zone would silently drop a posting whose Washington
         # band clears the bar. The evaluation reads the full text and applies the right zone.
@@ -204,7 +204,7 @@ def resolve_salary(
 # Location / remote-scope parsing
 # ---------------------------------------------------------------------------
 
-# Remote in a location field. Cloudflare's boards say "Distributed" for remote roles.
+# Remote in a location field. Some boards say "Distributed" for remote roles.
 _REMOTE_RE = re.compile(r"\bremote\b|\bdistributed\b|\banywhere\b", re.IGNORECASE)
 # "U.S." needs its own branch: a trailing \b after the final "." never matches before ")" or
 # end-of-string, which made "Remote (U.S.)" fall through to UNKNOWN.
@@ -278,9 +278,9 @@ _US_STATE_NAMES = {
 
 def _state_excluded(text: str, state_abbr: str, state_name: str) -> bool:
     """Detect explicit "remote, except CA/NY/WA" style exclusions naming the candidate's state.
-    "Washington, D.C." is a different place: Samsara's "open to candidates residing in the US
-    except the San Francisco Bay Metro Area, NYC Metro Area, and Washington, D.C. Metro Area"
-    once rejected every Samsara posting as excluding Washington State."""
+    "Washington, D.C." is a different place: one employer's "open to candidates residing in the
+    US except the San Francisco Bay Metro Area, NYC Metro Area, and Washington, D.C. Metro Area"
+    once rejected its every posting as excluding Washington State."""
     exclusion_re = re.compile(
         rf"(except|excluding|not\s+(?:available|eligible)\s+(?:in|for)|cannot\s+(?:be\s+)?"
         rf"(?:based|located)\s+in)[^.]{{0,80}}\b({re.escape(state_abbr)}|{re.escape(state_name)})\b"
@@ -382,10 +382,10 @@ def normalize_location(
         and not location_says_office
         and _REMOTE_MENTION_RE.search(description_text or "")
     ):
-        # A label alone against text that mentions remote work is the same contradiction: Radar's
-        # on-site postings say "This role can either be in our NYC HQ or remote in the US", Check's
-        # hybrid ones "Roles can be remote, hybrid, or based in one of our offices". Telling that
-        # from "remote-friendly culture" takes reading the posting, so the LLM decides.
+        # A label alone against text that mentions remote work is the same contradiction: one
+        # board's on-site postings say "This role can either be in our NYC HQ or remote in the
+        # US", another's hybrid ones "Roles can be remote, hybrid, or based in one of our offices".
+        # Telling that from "remote-friendly culture" takes reading the posting, so the LLM decides.
         return (
             RemoteScope.UNKNOWN,
             f"source marks it {workplace_type.value} but the text mentions remote work — deferred to LLM",
@@ -424,7 +424,7 @@ def normalize_location(
         return RemoteScope.ONSITE, "location field says on-site"
 
     if _COUNTRY_ONLY_US_RE.match(location):
-        # Observed (Seesaw, Greenhouse): "USA" as the whole location, a home-office stipend and
+        # Observed on a Greenhouse board: "USA" as the whole location, a home-office stipend and
         # no "remote" anywhere — how some remote-first boards label remote roles. A bare country
         # ties the role to no office, so it isn't a fact to reject on; the LLM reads the posting.
         return (

@@ -53,12 +53,12 @@ A shortlist entry in the Markdown report looks like this (a fictional posting, j
 example profile):
 
 ```markdown
-### Example Freight — Senior Backend Engineer, Integrations (strong_match, at_level, confidence 0.80)
+### Vandelay Industries — Senior Backend Engineer, Integrations (strong_match, at_level, confidence 0.80)
 
 - Evidence: nothing required missing; 0 of 3 central requirements met by transfer, 3 shown directly; 86% coverage
 - Salary: $175,000 - $210,000 / year (source: structured)
 - Culture: 7.5/10 (medium confidence)
-- Apply: https://jobs.example.com/example-freight/senior-backend-engineer
+- Apply: https://jobs.vandelay.example/senior-backend-engineer
 - Freshness: published 2026-09-30; first seen 2026-10-02
 - Day to day: Building and running the Python services behind carrier and customer integrations —
   REST and event-driven APIs on AWS, with an on-call rotation for them
@@ -170,9 +170,7 @@ python -m jobscan companies import    # reads the registry in your data folder
 python -m jobscan run
 ```
 
-Check what the first run will cost before starting it — see [Costs](#costs). Only the `esri`
-adapter renders pages in a headless browser; if you add a company on it, also run
-`playwright install chromium`.
+Check what the first run will cost before starting it — see [Costs](#costs).
 
 ## Daily use
 
@@ -329,8 +327,8 @@ their job and evaluation history.
 
 **Crawled platforms (`ats_type`):** `greenhouse`, `ashby`, `lever`, `workday`, `jobvite`,
 `smartrecruiters`, `avature`, `rippling`, `jazzhr`, `icims` (classic portal), `jibe` (iCIMS career
-sites), `workable`, `oracle` (Oracle Recruiting Cloud), `directemployers`, `pinpoint`, `gem`,
-`bamboohr` and `esri`.
+sites), `workable`, `oracle` (Oracle Recruiting Cloud), `directemployers`, `pinpoint`, `gem` and
+`bamboohr`.
 `board_id` is the company's token in that platform's public URL (Workday uses
 `tenant/cluster/site`, and Workday, SmartRecruiters, Avature and Jibe accept the platform's own
 server-side filters as a query string — see each adapter's docstring). `taleo`, `phenom`,

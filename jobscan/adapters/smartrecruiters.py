@@ -11,7 +11,7 @@ rather than only afterward in the crawl orchestrator, and the remaining detail f
 a small thread pool.
 
 board_id may carry the list endpoint's own filter parameters as a query string, forwarded on every
-list request — e.g. "Experian?country=us" (confirmed live: 400 global postings -> 35, all US).
+list request — e.g. "Stark?country=us" (confirmed live: 400 global postings -> 35, all US).
 """
 
 from __future__ import annotations

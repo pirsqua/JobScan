@@ -32,8 +32,8 @@ def compute_details_hash(job: JobPosting) -> str:
     title, location, workplace type, employment type and published salary (see
     ``build_job_eval_user_message``). Postings with the same description share a verdict only when
     these match too, so a role posted once per city has its remote copy judged as remote. Observed:
-    Mesh's "United States - Remote" Senior Backend Engineer carried the verdict of its New York
-    copy, rejected as hybrid."""
+    an employer's "United States - Remote" Senior Backend Engineer carried the verdict of its New
+    York copy, rejected as hybrid."""
     parts = [
         job.company_id,
         job.title,

@@ -5,14 +5,14 @@ stands — shortlisted, rejected, or closed since — and how the application it
 data/applications.example.yaml.
 
     applications:
-      - company: Acme
+      - company: Tyrell Corporation
         title: Senior Software Engineer
-        url: https://acme.example.com/job-detail/?gh_jid=1234567
+        url: https://tyrell.example/job-detail/?gh_jid=1234567
         applied_on: 2026-01-15
         status: rejected      # optional; one of STATUSES, "applied" when absent
         status_on: 2026-02-02 # optional; when the status last changed
     paused:
-      - company: Initech
+      - company: Sirius Cybernetics
         until: 2026-03-01
         reason: accepts 3 applications per 60 days
 

@@ -1,15 +1,14 @@
 """iCIMS career-site adapter (the product formerly called Jibe).
 
 Many iCIMS customers serve jobs through this career-site front end rather than iCIMS's classic
-portal (jobscan.adapters.icims), whose listing is then empty — GitHub, DocuSign, Schneider Electric.
-The site's own JSON endpoint, ``GET https://{host}/api/jobs?page={n}&limit=100``, returns full job
-records — description, responsibilities, qualifications, location, employment type — ``totalCount``
-at a time, so no per-job detail fetch is needed. Confirmed live with no bot-gating on
-www.github.careers, careers.docusign.com and careers.se.com.
+portal (jobscan.adapters.icims), whose listing is then empty. The site's own JSON endpoint,
+``GET https://{host}/api/jobs?page={n}&limit=100``, returns full job records — description,
+responsibilities, qualifications, location, employment type — ``totalCount`` at a time, so no
+per-job detail fetch is needed. Confirmed live with no bot-gating on three companies' sites.
 
 ``board_id`` is the site's host, optionally followed by the endpoint's own filters as a query
-string, forwarded on every request — e.g. "careers.se.com?country=United States" (confirmed live:
-3,667 worldwide postings -> 823 U.S.).
+string, forwarded on every request — e.g. "careers.wayne.example?country=United States"
+(confirmed live: 3,667 worldwide postings -> 823 U.S.).
 
 Remote work shows only in the location name ("US Remote"), so the location field carries it.
 Pay is usually in the description text, which the salary parser reads downstream; the
