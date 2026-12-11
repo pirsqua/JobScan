@@ -187,6 +187,15 @@ def _central_transferable_count(evaluation: Evaluation) -> int:
     )
 
 
+def _tier_gaps(evaluation: Evaluation) -> int:
+    """What a match's tier counts against it: required qualifications missing, plus central
+    requirements met only by transfer. A transfer can be real (REST APIs for a GraphQL API layer)
+    and still lose the role, to the applicants who have done the thing itself. Measured 2026-12-11:
+    counting missing items alone left 31 Best Bets, among them a Node.js team and a role centred on
+    Kubernetes, neither of which the candidate had worked in; counting both left 13."""
+    return _missing_requirements(evaluation) + _central_transferable_count(evaluation)
+
+
 def _section_from_verdict(evaluation: Evaluation | None) -> str:
     """Which of the four report sections a row belongs in, before the work-fit cap. Decoupled from _ranking_group: e.g. a
     borderline verdict lands in "attractive_stretches" regardless of exactly which scope_fit it
@@ -212,26 +221,27 @@ def _section_from_verdict(evaluation: Evaluation | None) -> str:
     if evaluation.frontend_fit is not None and evaluation.frontend_fit.disqualifies:
         return "rejected_or_unverified"
     if evaluation.verdict in (Verdict.STRONG_MATCH, Verdict.PLAUSIBLE_MATCH):
-        # The tiers split on what the candidate lacks, read from the requirement-by-requirement
-        # evidence, not the one-word verdict alone: Sonnet 5.5 called far more postings plausible
-        # matches than Sonnet 5 had (Best Bets went from 23 to 61, too many to choose from). Nor
-        # do strong and plausible split a tier any more: a separate Good Fits tier for plausible
-        # matches swapped rows with Best Bets on a re-run of the same posting (see _RANKING_GROUPS).
-        missing = _missing_requirements(evaluation)
+        # The tiers split on what the candidate lacks (_tier_gaps), read from the
+        # requirement-by-requirement evidence, not the one-word verdict alone: Sonnet 5.5 called far
+        # more postings plausible matches than Sonnet 5 had (Best Bets went from 23 to 61, too many
+        # to choose from). Nor do strong and plausible split a tier any more: a separate Good Fits
+        # tier for plausible matches swapped rows with Best Bets on a re-run of the same posting
+        # (see _RANKING_GROUPS).
+        gaps = _tier_gaps(evaluation)
         # A below-Senior title tiers like an at-level one: with pay passing the candidate's floor
         # and the work in lane, it is among the most gettable applications (a mid-level band can
         # reach well past a weaker company's Senior one). It once sat in Attractive Stretches as
         # "underusing" the candidate, out of sight of the sections applied from; the report flags
         # the level instead.
         if evaluation.scope_fit in (ScopeFit.AT_LEVEL, ScopeFit.BELOW_LEVEL):
-            if missing == 0:
+            if gaps == 0:
                 return "best_bets"
-            return "growth_bets" if missing == 1 else "attractive_stretches"
+            return "growth_bets" if gaps == 1 else "attractive_stretches"
         if (
             evaluation.scope_fit == ScopeFit.ONE_STEP_UP
             and evaluation.verdict == Verdict.PLAUSIBLE_MATCH
         ):
-            return "growth_bets" if missing <= 1 else "attractive_stretches"
+            return "growth_bets" if gaps <= 1 else "attractive_stretches"
     if not evaluation.worth_applying:
         return "rejected_or_unverified"
     # Anything else attractive-but-unconfident (borderline at any scope_fit, or a

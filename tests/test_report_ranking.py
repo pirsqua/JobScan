@@ -84,8 +84,8 @@ class TestRankingAndGrouping:
         assert [r.job.title for r in data.best_bets] == ["Plausible Label", "Strong Label"]
 
     def test_each_row_shows_the_evidence_it_ranks_on(self, db: Database, settings):
-        # A central requirement met only by transfer outranks coverage, so 78% sits above 88%; the
-        # Evidence line shows why.
+        # A central requirement met only by transfer outweighs coverage: 78% is the Best Bet and 88%
+        # a Growth Bet. The Evidence line shows why.
         company = seed_company(db)
         direct = seed_job(db, settings, company, "1", "All Direct", "x", 190000, 230000)
         transfer = seed_job(db, settings, company, "2", "One By Transfer", "y", 190000, 230000)
@@ -110,14 +110,15 @@ class TestRankingAndGrouping:
 
         data = assemble_report_data(db, settings)
 
-        assert [r.job.title for r in data.best_bets] == ["All Direct", "One By Transfer"]
+        assert [r.job.title for r in data.best_bets] == ["All Direct"]
+        assert [r.job.title for r in data.growth_bets] == ["One By Transfer"]
         markdown = render_markdown(data)
         assert (
             "- Evidence: nothing required missing; 0 of 2 central requirements met by transfer, "
             "2 shown directly; 78% coverage"
         ) in markdown
         assert "1 of 2 central requirements met by transfer, 1 shown directly; 88%" in markdown
-        counts = build_json_report(data)["best_bets"][1]["evaluation"]["evidence_counts"]
+        counts = build_json_report(data)["growth_bets"][0]["evaluation"]["evidence_counts"]
         assert counts == {
             "required_missing": 0,
             "central": 2,
@@ -437,10 +438,11 @@ class TestTiersFollowWhatTheCandidateLacks:
         stated_as: RequirementStrength,
         evidence: EvidenceClassification,
         text: str = "React or Vue web apps",
+        importance: RequirementImportance = RequirementImportance.SECONDARY,
     ):
         return RequirementEvidence(
             requirement=text,
-            importance=RequirementImportance.SECONDARY,
+            importance=importance,
             evidence_classification=evidence,
             candidate_evidence="x",
             posting_evidence="y",
@@ -499,6 +501,66 @@ class TestTiersFollowWhatTheCandidateLacks:
             self._section(db, settings, Verdict.STRONG_MATCH, ScopeFit.AT_LEVEL, items)
             == "best_bets"
         )
+
+    # A central requirement met only by transfer competes against applicants who have the thing
+    # itself (REST APIs against a team whose API layer is GraphQL), so it counts like a missing one.
+    def test_a_central_requirement_met_only_by_transfer_makes_a_strong_match_a_growth_bet(
+        self, db: Database, settings
+    ):
+        items = [
+            self._item(
+                RequirementStrength.REQUIRED,
+                EvidenceClassification.CREDIBLY_TRANSFERABLE,
+                "typed API layer, ideally GraphQL",
+                RequirementImportance.CENTRAL,
+            )
+        ]
+        assert (
+            self._section(db, settings, Verdict.STRONG_MATCH, ScopeFit.AT_LEVEL, items)
+            == "growth_bets"
+        )
+
+    def test_a_transfer_and_a_missing_qualification_make_it_a_stretch(self, db: Database, settings):
+        items = [
+            self._item(
+                RequirementStrength.REQUIRED,
+                EvidenceClassification.CREDIBLY_TRANSFERABLE,
+                "Node.js services",
+                RequirementImportance.CENTRAL,
+            ),
+            self._item(RequirementStrength.REQUIRED, EvidenceClassification.WEAKLY_INFERRED),
+        ]
+        assert (
+            self._section(db, settings, Verdict.PLAUSIBLE_MATCH, ScopeFit.AT_LEVEL, items)
+            == "attractive_stretches"
+        )
+
+    def test_one_step_up_with_a_central_transfer_and_nothing_else_stays_a_growth_bet(
+        self, db: Database, settings
+    ):
+        items = [
+            self._item(
+                RequirementStrength.REQUIRED,
+                EvidenceClassification.CREDIBLY_TRANSFERABLE,
+                "Kafka pipelines",
+                RequirementImportance.CENTRAL,
+            )
+        ]
+        company = seed_company(db)
+        job = seed_job(db, settings, company, "1", "Senior Backend Engineer", "x", 190000, 230000)
+        base = make_evaluation(
+            job.id,
+            Verdict.PLAUSIBLE_MATCH,
+            ScopeFit.ONE_STEP_UP,
+            central_directly_demonstrated=2,
+            hidden_staff_signals=["sets direction across teams"],
+        )
+        db.save_evaluation(
+            dataclasses.replace(base, requirement_evidence=base.requirement_evidence + items)
+        )
+        assert [r.job.title for r in assemble_report_data(db, settings).growth_bets] == [
+            "Senior Backend Engineer"
+        ]
 
     def test_fewer_missing_qualifications_rank_first_within_a_tier(self, db: Database, settings):
         company = seed_company(db)

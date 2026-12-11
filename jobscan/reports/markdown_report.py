@@ -336,9 +336,9 @@ def _render_attractive_stretches(rows: list[JobReportRow]) -> list[str]:
         "## Attractive Stretches",
         "",
         (
-            "_Strong technical overlap, but two or more required qualifications you don't have, two or "
-            "more unproven scope dimensions, or a hidden staff-level expectation behind an "
-            "ordinary-looking Senior title. Worth a look, not a first pick._"
+            "_Strong technical overlap, but two or more required qualifications you don't have or "
+            "meet only by transfer, two or more unproven scope dimensions, or a hidden staff-level "
+            "expectation behind an ordinary-looking Senior title. Worth a look, not a first pick._"
         ),
         "",
     ]
@@ -426,15 +426,15 @@ def render_markdown(data: ReportData) -> str:
     lines += _render_paused(data)
     lines += _render_shortlist(
         "Best Bets",
-        "Matches at or below your level, with every required qualification demonstrated or "
-        "credibly transferable, ranked by that evidence. Apply to these first.",
+        "Matches at or below your level, with nothing required missing and every central "
+        "requirement shown directly, not by transfer, ranked by that evidence. Apply to these first.",
         data.best_bets,
         "None right now.",
     )
     lines += _render_shortlist(
         "Growth Bets",
-        "One step up with no more than one material growth dimension, or at your level but missing "
-        "one required qualification.",
+        "One step up with no more than one material growth dimension, or at your level with one "
+        "gap: a required qualification missing, or a central one met only by transfer.",
         data.growth_bets,
         "None right now.",
     )

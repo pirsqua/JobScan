@@ -77,8 +77,9 @@ X" rules (added because Sonnet 5 over-rejected) decide the hiring bar, and Sonne
 literally — it called a JavaScript tooling team a plausible match because the list accepted C#. `work_fit`
 caps the report tier in code (`reports.data._report_section`), and `frontend_fit: too_heavy` (more
 frontend than the profile accepts) takes a role off the shortlist, as `working_hours_fit` does; the
-tiers themselves come from the requirement evidence (`_missing_requirements`), not the verdict
-label alone, which Sonnet 5.5 hands out generously. Strong and plausible matches share the Best
+tiers themselves come from the requirement evidence (`_tier_gaps`: required items missing, plus
+central ones met only by transfer, which lose to applicants who have the thing itself), not the
+verdict label alone, which Sonnet 5.5 hands out generously. Strong and plausible matches share the Best
 Bets tier: a separate tier for each swapped rows on re-runs.
 
 The evaluation model can't be made deterministic — `temperature` is deprecated for it (the API

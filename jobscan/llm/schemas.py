@@ -43,14 +43,42 @@ class RequirementEvidenceItem(BaseModel):
         '"Experience or demonstrated interest in AI-native development" is met by interest — '
         "never treat it as required experience."
     )
+    # Observed: "Design and implement GraphQL APIs", required, filed as secondary, so a REST-only
+    # candidate's transfer never counted against the tier of a team building GraphQL APIs.
     importance: RequirementImportance = Field(
         description="central only for required or strongly_implied items the hiring bar rests on; "
-        "preferred and trait_or_interest items are always secondary."
+        "preferred and trait_or_interest items are always secondary. A required item naming the "
+        "technology the team builds with day to day (its language, its API style such as GraphQL "
+        "or gRPC, its main datastore or cloud platform) is central: the hiring bar rests on it."
     )
     candidate_evidence: str = Field(
         description="What in the candidate's background supports this classification, if anything."
     )
-    evidence_classification: EvidenceClassification
+    # Defined here, not only named in the prompt: undefined, "credibly_transferable" covered "No
+    # Node.js backend experience" on a Node.js team, and production Kubernetes the candidate had
+    # only self-studied (observed on two postings). The report counts a central transfer against
+    # the tier like a missing item, so it has to mean a different tool for the same work.
+    evidence_classification: EvidenceClassification = Field(
+        description="How the candidate's professional record meets this item, judged against the "
+        "technology this team actually uses, from the posting and day_to_day_work. "
+        "directly_demonstrated: the candidate has done this work with that technology, or the "
+        "posting names none, or the posting itself accepts alternatives and the candidate has one "
+        '("Java, Kotlin, or another object-oriented language" for a C# developer, "Python or '
+        'Go" for a Python developer), whatever the team mostly writes. Details listed under '
+        "work the candidate has plainly done need not "
+        "each be spelled out: designing REST APIs covers versioning and auth, and building "
+        "third-party API integrations covers retries and pagination. credibly_transferable: the "
+        "same kind of work done professionally in a different technology from the team's own: "
+        "SQL Server for a Postgres team, Azure for an AWS team, REST APIs for a team whose API "
+        'layer is GraphQL (even when the posting asks for "a typed API layer, ideally '
+        'GraphQL"), Python APIs without Flask for a Flask codebase. It clears the bar but competes '
+        "against applicants who have the team's own technology. weakly_inferred: a technology or "
+        "kind of work the item requires that the candidate has not done professionally, however "
+        "adjacent their experience: Node.js services when every backend they built is in other "
+        'languages; production Kubernetes from self-study alone; "demonstrated experience with '
+        'workflow orchestration (Temporal, Argo) or event-driven pipelines (Kafka)" backed by one '
+        "small workflow built years ago. not_demonstrated: nothing in the profile bears on it."
+    )
 
     @model_validator(mode="after")
     def _only_required_items_are_central(self) -> RequirementEvidenceItem:

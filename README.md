@@ -182,16 +182,18 @@ Open the newest `out\report_<timestamp>PT.md`. It has the run statistics, then:
 
 | Section | Meaning |
 |---|---|
-| **Best Bets** | Strong or plausible match at or below your level, with every required qualification demonstrated or credibly transferable — a below-level role is flagged so you can ask about leveling |
-| **Growth Bets** | One step up (no more than one material growth dimension), or at your level but missing one required qualification |
-| **Attractive Stretches** | Real overlap but a genuine stretch, still judged worth applying to: two or more required qualifications missing, more than one step up, or a borderline verdict |
+| **Best Bets** | Strong or plausible match at or below your level, with nothing required missing and every central requirement shown directly, not by transfer — a below-level role is flagged so you can ask about leveling |
+| **Growth Bets** | One step up (no more than one material growth dimension), or at your level with one gap: a required qualification missing, or a central one met only by transfer |
+| **Attractive Stretches** | Real overlap but a genuine stretch, still judged worth applying to: two or more such gaps, more than one step up, or a borderline verdict |
 | **Rejected or Unverified** | Everything else, each with its primary reason |
 
 The tiers are drawn from the evaluation's requirement-by-requirement evidence, not its one-word
-verdict alone, and so is the order within each: after closeness to your level (a match at your
-level before one a step up, a below-level one last), roles rank on the **Evidence** line each one
-shows — fewest required qualifications missing, then fewest central requirements met only by
-transfer, then evidence coverage. Pay breaks ties, capped so a high salary can't outrank a better
+verdict alone. A central requirement you meet only by transfer (REST APIs, for a team whose API
+layer is GraphQL) counts against the tier like a missing one: the applicants you compete with will
+have done the thing itself. The order within each tier comes from that evidence too: after
+closeness to your level (a match at your level before one a step up, a below-level one last),
+roles rank on the **Evidence** line each one shows — fewest required qualifications missing, then
+fewest central requirements met only by transfer, then evidence coverage. Pay breaks ties, capped so a high salary can't outrank a better
 fit, and then freshness.
 
 Each role also says what its engineers do day to day; work partly outside your lane caps the role

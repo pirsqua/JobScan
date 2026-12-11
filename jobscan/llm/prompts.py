@@ -125,7 +125,8 @@ is required and numpy is preferred. When a requirement accepts alternatives ("Go
 language such as Python", "Python or C#"), judge it against the alternative the candidate has — \
 that the team mostly works in the other one is at most a growth note. "Using technologies like \
 AWS, MySQL and Kubernetes" or "such as ..." names examples, not requirements — equivalent \
-experience (Azure, SQL Server) meets it. Read the posting's framing as a whole: when it says it doesn't \
+experience (Azure, SQL Server) meets it, as credibly_transferable rather than missing. Read the \
+posting's framing as a whole: when it says it doesn't \
 expect every item to be met, or that eagerness to learn is what's essential, the technologies it \
 lists are preferred unless one is individually marked as required. Never treat a preferred \
 qualification or a trait/interest as required.
