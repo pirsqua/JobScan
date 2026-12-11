@@ -41,15 +41,18 @@ class RequirementEvidenceItem(BaseModel):
         "(curiosity, high agency, eagerness to learn, interest in a topic). A requirement that "
         "interest can satisfy is trait_or_interest even in a minimum-requirements list: "
         '"Experience or demonstrated interest in AI-native development" is met by interest — '
-        "never treat it as required experience."
+        "never treat it as required experience. A technology the responsibilities say the team "
+        'builds with ("Design and implement GraphQL APIs") is strongly_implied even when the '
+        "qualifications call experience with it a plus: the work itself needs it."
     )
     # Observed: "Design and implement GraphQL APIs", required, filed as secondary, so a REST-only
     # candidate's transfer never counted against the tier of a team building GraphQL APIs.
     importance: RequirementImportance = Field(
         description="central only for required or strongly_implied items the hiring bar rests on; "
-        "preferred and trait_or_interest items are always secondary. A required item naming the "
-        "technology the team builds with day to day (its language, its API style such as GraphQL "
-        "or gRPC, its main datastore or cloud platform) is central: the hiring bar rests on it."
+        "preferred and trait_or_interest items are always secondary. A required or "
+        "strongly_implied item naming the technology the team builds with day to day (its "
+        "language, its API style such as GraphQL or gRPC, its main datastore or cloud platform) "
+        "is central: the hiring bar rests on it."
     )
     candidate_evidence: str = Field(
         description="What in the candidate's background supports this classification, if anything."
