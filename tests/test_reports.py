@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from jobscan.db import Database
 from jobscan.evaluate import evaluate_all
@@ -9,7 +9,7 @@ from jobscan.reports.csv_report import write_csv_report
 from jobscan.reports.data import assemble_report_data
 from jobscan.reports.json_report import build_json_report
 from jobscan.reports.markdown_report import render_markdown
-from tests.fakes import seed_company, seed_job, strong_match_client
+from tests.fakes import make_evaluation, seed_company, seed_job, strong_match_client
 
 
 class TestReports:
@@ -168,3 +168,18 @@ class TestReports:
 
         assert data.best_bets == []
         assert data.pool.active_postings == 0
+
+    def test_a_posting_the_latest_crawl_could_not_confirm_says_so(self, db: Database, settings):
+        # Observed: an unreachable careers site kept four Best Bets listed as if they were current.
+        company = seed_company(db)
+        job = seed_job(db, settings, company)
+        db.save_evaluation(make_evaluation(job.id))
+        earlier = CrawlRunStats(started_at=job.last_seen_at - timedelta(minutes=1))
+        later = CrawlRunStats(started_at=job.last_seen_at + timedelta(minutes=1))
+
+        confirmed = render_markdown(assemble_report_data(db, settings, crawl_stats=earlier))
+        unconfirmed = render_markdown(assemble_report_data(db, settings, crawl_stats=later))
+
+        assert "board unreachable" not in confirmed
+        # In the Apply next table and again in the role's own entry.
+        assert unconfirmed.count("; board unreachable, last seen ") == 2

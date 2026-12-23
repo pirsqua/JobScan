@@ -11,7 +11,15 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field, replace
 
-from jobscan.applications import Application, Pause, load_applications, load_pauses, normalize_url
+from jobscan.applications import (
+    Application,
+    Pass,
+    Pause,
+    load_applications,
+    load_passes,
+    load_pauses,
+    normalize_url,
+)
 from jobscan.config import Settings
 from jobscan.db import Database
 from jobscan.filters import apply_factual_filters
@@ -30,7 +38,7 @@ from jobscan.models import (
     WorkFit,
 )
 from jobscan.parsing import annualize
-from jobscan.timeutil import now_seattle
+from jobscan.timeutil import SEATTLE_TZ, now_seattle
 
 
 @dataclass
@@ -39,6 +47,12 @@ class JobReportRow:
     company: Company
     evaluation: Evaluation | None
     applied_on: dt.date | None = None
+    age_days: int = 0  # since it was published, or first seen when the board gives no date
+    # The day it was last on its board, when the latest crawl couldn't confirm it (the board
+    # failed); None when it did. An unreachable board closes nothing, so its postings linger.
+    unconfirmed_since: dt.date | None = None
+    # Every application sent to this company, whichever posting it was for.
+    company_applications: list[Application] = field(default_factory=list)
 
 
 @dataclass
@@ -50,6 +64,8 @@ class ApplicationRow:
     standing: str
     # Days since applying, while the status is still "applied" (no reply yet); None otherwise.
     days_waiting: int | None = None
+    # How old the posting was when applied to; None when the board gave no publication date.
+    posting_age_days: int | None = None
 
 
 @dataclass
@@ -58,6 +74,15 @@ class PausedRow:
 
     pause: Pause
     held_back: int
+
+
+@dataclass
+class PassedRow:
+    """A posting the candidate passed on that would otherwise be on the shortlist."""
+
+    passed: Pass
+    job: JobPosting
+    company: Company
 
 
 @dataclass
@@ -86,27 +111,32 @@ class ReportData:
     pool: PoolStats
     applications: list[ApplicationRow] = field(default_factory=list)
     paused: list[PausedRow] = field(default_factory=list)
+    passed: list[PassedRow] = field(default_factory=list)
+    # The few Best Bets to act on first, a subset of best_bets (see _apply_next).
+    apply_next: list[JobReportRow] = field(default_factory=list)
 
 
 # The ranking groups, most to least preferred. strong_match and plausible_match rank together: the
 # line between them is the label a re-run resamples most often (measured 2026-11-05: in 40
 # shortlisted postings run three times each, it was the only label that differed in 15 of the 40
 # run pairs whose tier differed), so rows within a group are ordered by their requirement evidence
-# instead. Any (verdict, scope_fit) combination the prompt's own verdict definitions rule out (e.g.
-# strong_match + two_plus_steps_up) still gets a group here defensively, so a schema-contract slip
-# surfaces in a sane place in the ordering rather than crashing or silently sorting first.
+# instead. A below-level match ranks with the at-level ones, as it tiers with them: it used to sort
+# last, which put a week-old strong match under listings most of a year old. Any (verdict, scope_fit)
+# combination the prompt's own verdict definitions rule out (e.g. strong_match + two_plus_steps_up)
+# still gets a group here defensively, so a schema-contract slip surfaces in a sane place in the
+# ordering rather than crashing or silently sorting first.
 _MATCH = (Verdict.STRONG_MATCH, Verdict.PLAUSIBLE_MATCH)
-_RANKING_GROUPS: list[tuple[tuple[Verdict, ...], ScopeFit]] = [
-    (_MATCH, ScopeFit.AT_LEVEL),
-    (_MATCH, ScopeFit.ONE_STEP_UP),
-    ((Verdict.BORDERLINE,), ScopeFit.ONE_STEP_UP),
-    ((Verdict.BORDERLINE,), ScopeFit.TWO_PLUS_STEPS_UP),
+_RANKING_GROUPS: list[tuple[tuple[Verdict, ...], tuple[ScopeFit, ...]]] = [
+    (_MATCH, (ScopeFit.AT_LEVEL, ScopeFit.BELOW_LEVEL)),
+    (_MATCH, (ScopeFit.ONE_STEP_UP,)),
+    ((Verdict.BORDERLINE,), (ScopeFit.ONE_STEP_UP,)),
+    ((Verdict.BORDERLINE,), (ScopeFit.TWO_PLUS_STEPS_UP,)),
 ]
 
 
 def _ranking_group(evaluation: Evaluation) -> int:
-    for group, (verdicts, scope_fit) in enumerate(_RANKING_GROUPS, 1):
-        if evaluation.verdict in verdicts and evaluation.scope_fit == scope_fit:
+    for group, (verdicts, scope_fits) in enumerate(_RANKING_GROUPS, 1):
+        if evaluation.verdict in verdicts and evaluation.scope_fit in scope_fits:
             return group
     return len(_RANKING_GROUPS) + 1
 
@@ -196,6 +226,12 @@ def _tier_gaps(evaluation: Evaluation) -> int:
     return _missing_requirements(evaluation) + _central_transferable_count(evaluation)
 
 
+# Below this a match can't pass Attractive Stretches: a posting that states no requirements has none
+# missing, so its evidence reads as perfect. Observed: a posting holding only a company blurb came
+# out a Best Bet. Its 12 runs gave 0.30-0.35; all 639 other matches stored by 2026-12-22, 0.50 up.
+_MIN_MATCH_CONFIDENCE = 0.5
+
+
 def _section_from_verdict(evaluation: Evaluation | None) -> str:
     """Which of the four report sections a row belongs in, before the work-fit cap. Decoupled from _ranking_group: e.g. a
     borderline verdict lands in "attractive_stretches" regardless of exactly which scope_fit it
@@ -220,7 +256,10 @@ def _section_from_verdict(evaluation: Evaluation | None) -> str:
     # Senior Full-Stack role whose work was half React features).
     if evaluation.frontend_fit is not None and evaluation.frontend_fit.disqualifies:
         return "rejected_or_unverified"
-    if evaluation.verdict in (Verdict.STRONG_MATCH, Verdict.PLAUSIBLE_MATCH):
+    if (
+        evaluation.verdict in (Verdict.STRONG_MATCH, Verdict.PLAUSIBLE_MATCH)
+        and evaluation.confidence >= _MIN_MATCH_CONFIDENCE
+    ):
         # The tiers split on what the candidate lacks (_tier_gaps), read from the
         # requirement-by-requirement evidence, not the one-word verdict alone: Sonnet 5.5 called far
         # more postings plausible matches than Sonnet 5 had (Best Bets went from 23 to 61, too many
@@ -333,19 +372,66 @@ def _freshness_epoch(job: JobPosting) -> float:
     return moment.timestamp() if moment else 0.0
 
 
+def _age_days(job: JobPosting, today: dt.date) -> int:
+    moment = job.published_at or job.first_seen_at
+    return max(0, (today - moment.astimezone(SEATTLE_TZ).date()).days)
+
+
+_FRESH_DAYS = 14
+_AGING_DAYS = 60
+
+
+def _age_band(age_days: int) -> int:
+    """0 for a posting up to two weeks old, 1 up to two months, 2 beyond (often an evergreen
+    listing). Bands, so a day or two either way doesn't outrank the evidence."""
+    if age_days <= _FRESH_DAYS:
+        return 0
+    return 1 if age_days <= _AGING_DAYS else 2
+
+
 def _rank_key(row: JobReportRow, settings: Settings) -> tuple:
+    """Age outranks coverage because coverage is too noisy to order a tier by. Measured 2026-12-22:
+    re-judging an unchanged description under another rubric version moved it by a median of 3
+    points, and a quarter of the time by 6 or more (514 pairs), while 13 of the 15 Best Bets sat
+    between 80 and 88. The counts above it are what the tiers are drawn from; within Best Bets both
+    are zero, so there the newest come first."""
     ev = row.evaluation
     assert ev is not None
     return (
         _ranking_group(ev),
         _missing_requirements(ev),
         _central_transferable_count(ev),
+        _age_band(row.age_days),
         -ev.evidence_coverage_percent,
         -_central_directly_demonstrated_count(ev),
         len(ev.required_gaps),
         -_clamped_compensation_score(row.job, settings),
         -_freshness_epoch(row.job),
     )
+
+
+_APPLY_NEXT_COUNT = 5
+_RECENT_APPLICATION_DAYS = 30
+
+
+def _apply_next(best_bets: list[JobReportRow], today: dt.date) -> list[JobReportRow]:
+    """The first few Best Bets in rank order, one per company, leaving out companies applied to in
+    the last month. A list short enough to finish: of the 61 postings that were Best Bets in some
+    report between 2026-10-28 and 2026-12-18, 15 had closed by the end of it."""
+    chosen: list[JobReportRow] = []
+    companies: set[int | None] = set()
+    for row in best_bets:
+        recent = any(
+            (today - a.applied_on).days <= _RECENT_APPLICATION_DAYS
+            for a in row.company_applications
+        )
+        if recent or row.company.id in companies:
+            continue
+        companies.add(row.company.id)
+        chosen.append(row)
+        if len(chosen) == _APPLY_NEXT_COUNT:
+            break
+    return chosen
 
 
 _SECTION_LABELS = {
@@ -407,9 +493,11 @@ def _application_rows(
         job_id = job_ids.get(normalize_url(application.url))
         job = db.get_job(job_id) if job_id is not None else None
         waiting = (today - application.applied_on).days if application.status == "applied" else None
-        rows.append(
-            ApplicationRow(application, job, _application_standing(db, job, settings), waiting)
+        posting_age = (
+            _age_days(job, application.applied_on) if job is not None and job.published_at else None
         )
+        standing = _application_standing(db, job, settings)
+        rows.append(ApplicationRow(application, job, standing, waiting, posting_age))
     return rows
 
 
@@ -421,6 +509,10 @@ def assemble_report_data(
 ) -> ReportData:
     applications = load_applications(settings.applications_path)
     applied_on = {normalize_url(a.url): a.applied_on for a in applications}
+    applications_by_company: dict[str, list[Application]] = {}
+    for application in applications:
+        applications_by_company.setdefault(application.company.casefold(), []).append(application)
+    today = now_seattle().date()
     rows: list[JobReportRow] = []
     for job in db.get_active_jobs():
         company = db.get_company(job.company_id)
@@ -437,15 +529,21 @@ def assemble_report_data(
                 applied_on=applied_on.get(normalize_url(job.posting_url))
                 if job.posting_url
                 else None,
+                age_days=_age_days(job, today),
+                unconfirmed_since=job.last_seen_at.date()  # UTC, like the first-seen date beside it
+                if crawl_stats is not None and job.last_seen_at < crawl_stats.started_at
+                else None,
+                company_applications=applications_by_company.get(company.name.casefold(), []),
             )
         )
 
     # A posting already applied to leaves the shortlist — the Applications table shows where it
     # stands — so the sections hold only what still needs a decision. So does one at a company
     # paused until a later date (e.g. a limit on how often you can apply); it is still crawled and
-    # evaluated, and returns on that date.
+    # evaluated, and returns on that date. One the candidate passed on leaves for good.
     pauses = load_pauses(settings.applications_path)
-    today = now_seattle().date()
+    passes = {normalize_url(p.url): p for p in load_passes(settings.applications_path)}
+    passed_rows: list[PassedRow] = []
     held_back: dict[str, int] = {}
     sections: dict[str, list[JobReportRow]] = {
         "best_bets": [],
@@ -459,6 +557,10 @@ def assemble_report_data(
             and row.applied_on is None
             and _still_passes_factual_filters(row, settings)
         ):
+            passed = passes.get(normalize_url(row.job.posting_url)) if row.job.posting_url else None
+            if passed is not None:
+                passed_rows.append(PassedRow(passed, row.job, row.company))
+                continue
             pause = next((p for p in pauses if p.holds(row.company.name, today)), None)
             if pause is not None:
                 held_back[pause.company] = held_back.get(pause.company, 0) + 1
@@ -494,4 +596,6 @@ def assemble_report_data(
         pool=pool,
         applications=_application_rows(db, applications, settings, today),
         paused=[PausedRow(p, held_back.get(p.company, 0)) for p in pauses if today < p.until],
+        passed=passed_rows,
+        apply_next=_apply_next(sections["best_bets"], today),
     )

@@ -7,7 +7,7 @@ the software-engineering postings, rejects the ones that fail hard facts (salary
 eligibility, employment type) in code, and has Claude judge the rest against a candidate profile.
 The output is a ranked report of roles worth applying to, each linked to its posting.
 
-**At a glance:** adapters for 16 job-board platforms · a two-model Claude pipeline — a cheap Haiku
+**At a glance:** adapters for 17 job-board platforms · a two-model Claude pipeline — a cheap Haiku
 triage, then a Sonnet evaluation returning strict structured output, with the instructions and
 profile prompt-cached · code that checks the model's claims instead of trusting them · 500+
 offline tests · a daily run usually costs well under a dollar.
@@ -177,10 +177,12 @@ Check what the first run will cost before starting it — see [Costs](#costs).
 python -m jobscan run        # crawl + evaluate + report, then a verified database backup
 ```
 
-Open the newest `out\report_<timestamp>PT.md`. It has the run statistics, then:
+Open the newest `out\report_<timestamp>PT.md`. Its sections, after the run statistics and your
+applications:
 
 | Section | Meaning |
 |---|---|
+| **Apply next** (at the top) | Up to five Best Bets to act on now: one per company, none at a company you applied to in the last month |
 | **Best Bets** | Strong or plausible match at or below your level, with nothing required missing and every central requirement shown directly, not by transfer — a below-level role is flagged so you can ask about leveling |
 | **Growth Bets** | One step up (no more than one material growth dimension), or at your level with one gap: a required qualification missing, or a central one met only by transfer |
 | **Attractive Stretches** | Real overlap but a genuine stretch, still judged worth applying to: two or more such gaps, more than one step up, or a borderline verdict |
@@ -190,10 +192,11 @@ The tiers are drawn from the evaluation's requirement-by-requirement evidence, n
 verdict alone. A central requirement you meet only by transfer (REST APIs, for a team whose API
 layer is GraphQL) counts against the tier like a missing one: the applicants you compete with will
 have done the thing itself. The order within each tier comes from that evidence too: after
-closeness to your level (a match at your level before one a step up, a below-level one last),
-roles rank on the **Evidence** line each one shows — fewest required qualifications missing, then
-fewest central requirements met only by transfer, then evidence coverage. Pay breaks ties, capped so a high salary can't outrank a better
-fit, and then freshness.
+closeness to your level (a match at or below it before one a step up), roles rank on the
+**Evidence** line each one shows — fewest required qualifications missing, then fewest central
+requirements met only by transfer. Then comes the posting's age (up to two weeks, up to two months,
+older), and only then the coverage percentage, which moves by a few points when the same posting is
+judged again. Pay breaks ties, capped so a high salary can't outrank a better fit.
 
 Each role also says what its engineers do day to day; work partly outside your lane caps the role
 at Growth Bet, and work outside it (a Node.js tool, a Go proxy) at Attractive Stretch, however
@@ -209,7 +212,12 @@ lists them under **Applications** with where each posting now stands — its tie
 closed — and leaves them out of the shortlist sections, which hold only what still needs a
 decision. Give an application a `status` as it moves (`screening`, `interviewing`, `offer`,
 `rejected` or `withdrawn`, with an optional `status_on` date); without one it counts as awaiting a
-reply. The report shows how many days each application has waited and sums up the whole funnel.
+reply. The report shows how many days each application has waited, how old the posting was when you
+applied, and the whole funnel. A shortlisted role says when you have applied to its company before,
+and how that went.
+
+A shortlisted role you decide against goes under `passed` in the same file, with its URL, the date
+and a reason. It leaves the shortlist, and the reasons show what the evaluation should have caught.
 
 To pause a company until a date — one that accepts only a few applications per 60 days, say — list
 it under `paused` in the same file with an `until` date and a reason. Its postings are still

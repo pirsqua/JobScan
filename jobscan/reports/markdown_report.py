@@ -1,15 +1,16 @@
-"""Markdown report: run statistics, the candidate's applications and where each stands, Best Bets,
-Growth Bets, Attractive Stretches, each shortlisted employer's culture grade and what it rests on,
-and a summary of what was rejected or left unverified.
+"""Markdown report: the few roles to apply to next, run statistics, the candidate's applications
+and where each stands, Best Bets, Growth Bets, Attractive Stretches, each shortlisted employer's
+culture grade and what it rests on, and a summary of what was rejected or left unverified.
 Roles already applied to are listed under Applications, not in the shortlist, and starred (★)
 wherever else they appear."""
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from jobscan.applications import STATUSES
+from jobscan.applications import STATUSES, Application
 from jobscan.models import Company, Evaluation, JobPosting, ScopeFit, Verdict, WorkFit
 from jobscan.reports.data import (
     ApplicationRow,
@@ -22,18 +23,79 @@ from jobscan.reports.data import (
 from jobscan.timeutil import SEATTLE_TZ
 
 
-def _freshness(job: JobPosting) -> str:
+def _days(count: int) -> str:
+    return f"{count} day{'' if count == 1 else 's'}"
+
+
+def _freshness(row: JobReportRow) -> str:
+    job, age = row.job, f"{_days(row.age_days)} ago"
+    seen = f"first seen {job.first_seen_at.date().isoformat()}"
     if job.published_at:
-        return f"published {job.published_at.date().isoformat()}; first seen {job.first_seen_at.date().isoformat()}"
-    return f"first seen {job.first_seen_at.date().isoformat()}"
+        line = f"published {job.published_at.date().isoformat()} ({age}); {seen}"
+    else:
+        line = f"{seen} ({age})"
+    return line + _unconfirmed(row)
 
 
-def _salary_line(job: JobPosting) -> str:
+def _unconfirmed(row: JobReportRow) -> str:
+    if row.unconfirmed_since is None:
+        return ""
+    return f"; board unreachable, last seen {row.unconfirmed_since.isoformat()}"
+
+
+def _applied_here(row: JobReportRow) -> str:
+    """'3 before: 2 awaiting a reply, 1 rejected; last 2026-12-11', or "" for a first application."""
+    applications = row.company_applications
+    if not applications:
+        return ""
+    last = max(a.applied_on for a in applications)
+    return f"{len(applications)} before: {_status_counts(applications)}; last {last.isoformat()}"
+
+
+def _applied_here_line(row: JobReportRow) -> list[str]:
+    applied_here = _applied_here(row)
+    return [f"- Your applications here: {applied_here}"] if applied_here else []
+
+
+def _render_apply_next(data: ReportData) -> list[str]:
+    lines = ["## Apply next", ""]
+    if not data.apply_next:
+        lines += ["_No Best Bets at a company you haven't applied to in the last month._", ""]
+        return lines
+    lines += [
+        (
+            f"_{len(data.apply_next)} of the {len(data.best_bets)} Best Bets, in the same order: one "
+            "per company, none at a company you applied to in the last month. Apply, or pass with a "
+            "reason (`passed` in your applications file)._"
+        ),
+        "",
+        "| Role | Salary | Posted | Culture | Your applications here |",
+        "|---|---|---|---|---|",
+    ]
+    for row in data.apply_next:
+        job, score = row.job, row.company.culture_score
+        role = f"{row.company.name} — {job.title}".replace("|", "\\|")
+        lines.append(
+            f"| [{role}]({job.apply_url or job.posting_url}) | {_salary_range(job)} | "
+            f"{_days(row.age_days)} ago{_unconfirmed(row)} | "
+            f"{f'{score:g}/10' if score is not None else 'unscored'} | "
+            f"{_applied_here(row) or 'none'} |"
+        )
+    lines.append("")
+    return lines
+
+
+def _salary_range(job: JobPosting) -> str:
     if job.salary_min is None and job.salary_max is None:
         return "not published"
     lo = f"${job.salary_min:,.0f}" if job.salary_min is not None else "?"
     hi = f"${job.salary_max:,.0f}" if job.salary_max is not None else "?"
-    return f"{lo} - {hi} / {job.salary_period or 'year'} (source: {job.salary_source.value})"
+    return f"{lo} - {hi} / {job.salary_period or 'year'}"
+
+
+def _salary_line(job: JobPosting) -> str:
+    salary = _salary_range(job)
+    return salary if salary == "not published" else f"{salary} (source: {job.salary_source.value})"
 
 
 def _culture_anchor(company: Company) -> str:
@@ -230,15 +292,16 @@ def _render_applications(data: ReportData) -> list[str]:
     lines += [
         _application_summary(data),
         "",
-        "| Applied | Role | Status | Where it stands |",
-        "|---|---|---|---|",
+        "| Applied | Role | Posting's age then | Status | Where it stands |",
+        "|---|---|---|---|---|",
     ]
     for row in data.applications:
         app = row.application
         standing = row.standing.replace("|", "\\|")
+        age = _days(row.posting_age_days) if row.posting_age_days is not None else "unknown"
         lines.append(
             f"| {app.applied_on.isoformat()} | [{app.company} — {app.title}]({app.url}) | "
-            f"{_application_status(row)} | {standing} |"
+            f"{age} | {_application_status(row)} | {standing} |"
         )
     return lines
 
@@ -255,14 +318,16 @@ _STATUS_PHRASES = {
 
 def _application_summary(data: ReportData) -> str:
     """ "**20** applications — 18 awaiting a reply, 1 interviewing, 1 rejected", in STATUSES order."""
-    counts: dict[str, int] = {}
-    for row in data.applications:
-        counts[row.application.status] = counts.get(row.application.status, 0) + 1
-    parts = [
-        f"{counts[status]} {_STATUS_PHRASES[status]}" for status in STATUSES if status in counts
-    ]
     total = len(data.applications)
-    return f"**{total}** application{'' if total == 1 else 's'} — {', '.join(parts)}"
+    counts = _status_counts([row.application for row in data.applications])
+    return f"**{total}** application{'' if total == 1 else 's'} — {counts}"
+
+
+def _status_counts(applications: list[Application]) -> str:
+    counts = Counter(application.status for application in applications)
+    return ", ".join(
+        f"{counts[status]} {_STATUS_PHRASES[status]}" for status in STATUSES if status in counts
+    )
 
 
 def _application_status(row: ApplicationRow) -> str:
@@ -283,6 +348,19 @@ def _render_paused(data: ReportData) -> list[str]:
         held = f"{row.held_back} shortlisted role{'' if row.held_back == 1 else 's'} held back"
         lines.append(
             f"- **{row.pause.company}** until {row.pause.until.isoformat()}{reason} ({held})"
+        )
+    return lines
+
+
+def _render_passed(data: ReportData) -> list[str]:
+    """Roles the candidate passed on that would still be shortlisted, with the reason given."""
+    if not data.passed:
+        return []
+    lines = ["", "## Passed on", ""]
+    for row in data.passed:
+        lines.append(
+            f"- {row.company.name} — {row.job.title} ({row.passed.passed_on.isoformat()}): "
+            f"{row.passed.reason}"
         )
     return lines
 
@@ -308,7 +386,8 @@ def _render_shortlist(
             f"- Salary: {_salary_line(job)}",
             _culture_line(company),
             f"- Apply: {job.apply_url or job.posting_url or 'n/a'}",
-            f"- Freshness: {_freshness(job)}",
+            f"- Freshness: {_freshness(row)}",
+            *_applied_here_line(row),
         ]
         if ev.scope_fit == ScopeFit.BELOW_LEVEL:
             lines.append(
@@ -363,7 +442,8 @@ def _render_attractive_stretches(rows: list[JobReportRow]) -> list[str]:
             f"- Salary: {_salary_line(job)}",
             _culture_line(company),
             f"- Apply: {job.apply_url or job.posting_url or 'n/a'}",
-            f"- Freshness: {_freshness(job)}",
+            f"- Freshness: {_freshness(row)}",
+            *_applied_here_line(row),
             f"- Strong matching areas: {'; '.join(ev.required_matches) if ev.required_matches else '(none noted)'}",
             f"- What makes this a stretch: {stretch_text}",
         ]
@@ -421,13 +501,16 @@ def _render_rejected_or_unverified(data: ReportData) -> list[str]:
 
 def render_markdown(data: ReportData) -> str:
     lines = [f"# JobScan report — {data.generated_at}", ""]
+    lines += _render_apply_next(data)
     lines += _render_stats(data)
     lines += _render_applications(data)
     lines += _render_paused(data)
+    lines += _render_passed(data)
     lines += _render_shortlist(
         "Best Bets",
         "Matches at or below your level, with nothing required missing and every central "
-        "requirement shown directly, not by transfer, ranked by that evidence. Apply to these first.",
+        "requirement shown directly, not by transfer. In order of age (up to two weeks, up to two "
+        "months, older), then coverage.",
         data.best_bets,
         "None right now.",
     )

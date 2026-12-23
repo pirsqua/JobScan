@@ -231,6 +231,7 @@ def seed_job(
     salary_min: int | None = None,
     salary_max: int | None = None,
     location: str = "Remote - US",
+    published_at: str | None = None,
 ) -> JobPosting:
     """A crawled posting, normalized as the crawl would; seeding the same source_job_id again
     updates it. ``salary_min``/``salary_max`` append a published base-salary range."""
@@ -248,6 +249,7 @@ def seed_job(
         description_text=None,
         posting_url=f"https://vandelay.example/jobs/{source_job_id}",
         apply_url=f"https://vandelay.example/jobs/{source_job_id}/apply",
+        published_at=published_at,
     )
     job_id, _, _ = db.upsert_job(normalize_posting(raw, company, settings))
     return db.get_job(job_id)

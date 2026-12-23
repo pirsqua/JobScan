@@ -20,3 +20,8 @@ paused:
   - company: Vandelay Industries
     until: 2026-03-16
     reason: accepts 3 applications per 60 days
+# Optional: shortlisted postings you decided not to apply to, and why. They leave the shortlist.
+passed:
+  - url: https://job-boards.greenhouse.io/starkindustries/jobs/2345678
+    passed_on: 2026-01-20
+    reason: on-call every third week

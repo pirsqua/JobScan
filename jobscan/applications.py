@@ -15,9 +15,14 @@ data/applications.example.yaml.
       - company: Sirius Cybernetics
         until: 2026-03-01
         reason: accepts 3 applications per 60 days
+    passed:
+      - url: https://job-boards.greenhouse.io/starkindustries/jobs/7654321
+        passed_on: 2026-01-20
+        reason: on-call every third week
 
 A paused company's postings stay crawled and evaluated but are held out of the shortlist until the
-``until`` date, when they return on their own (an employer limiting how often you can apply).
+``until`` date, when they return on their own (an employer limiting how often you can apply). A
+passed posting leaves the shortlist for good, with the reason on record.
 """
 
 from __future__ import annotations
@@ -99,17 +104,44 @@ class Pause:
 
 def load_pauses(path: Path) -> list[Pause]:
     """The ``paused`` list of the applications file; none without the file or the key."""
+    return [
+        Pause(
+            company=str(entry["company"]),
+            until=_date(entry["until"]),
+            reason=str(entry.get("reason") or ""),
+        )
+        for entry in _optional_list(path, "paused")
+    ]
+
+
+@dataclass
+class Pass:
+    """A shortlisted posting the candidate decided not to apply to, and why."""
+
+    url: str
+    passed_on: dt.date
+    reason: str
+
+
+def load_passes(path: Path) -> list[Pass]:
+    """The ``passed`` list of the applications file; none without the file or the key. The reason
+    is required: it says what the evaluation should have caught."""
+    passes = []
+    for entry in _optional_list(path, "passed"):
+        if not entry.get("reason"):
+            raise ValueError(f"{entry['url']}: a passed posting needs a reason in {path}")
+        passes.append(
+            Pass(
+                url=str(entry["url"]),
+                passed_on=_date(entry["passed_on"]),
+                reason=str(entry["reason"]),
+            )
+        )
+    return passes
+
+
+def _optional_list(path: Path, key: str) -> list[dict]:
     if not path.exists():
         return []
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or []
-    entries = raw.get("paused", []) if isinstance(raw, dict) else []
-    pauses = []
-    for entry in entries:
-        pauses.append(
-            Pause(
-                company=str(entry["company"]),
-                until=_date(entry["until"]),
-                reason=str(entry.get("reason") or ""),
-            )
-        )
-    return pauses
+    return (raw.get(key) or []) if isinstance(raw, dict) else []

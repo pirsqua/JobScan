@@ -12,6 +12,7 @@ them correctly.
 from __future__ import annotations
 
 import dataclasses
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -211,6 +212,21 @@ class TestRankingAndGrouping:
         assert len(data.best_bets) == 1 and len(data.attractive_stretches) == 0
         assert "- Level: below yours" in render_markdown(data)
 
+    def test_a_fresh_below_level_match_ranks_above_an_old_at_level_one(
+        self, db: Database, settings
+    ):
+        company = seed_company(db)
+        week_ago = (datetime.now(UTC) - timedelta(days=7)).isoformat()
+        year_ago = (datetime.now(UTC) - timedelta(days=326)).isoformat()
+        old = seed_job(db, settings, company, "1", "Senior Engineer", published_at=year_ago)
+        fresh = seed_job(db, settings, company, "2", "Backend Engineer III", published_at=week_ago)
+        db.save_evaluation(make_evaluation(old.id, Verdict.STRONG_MATCH, ScopeFit.AT_LEVEL))
+        db.save_evaluation(make_evaluation(fresh.id, Verdict.STRONG_MATCH, ScopeFit.BELOW_LEVEL))
+
+        data = assemble_report_data(db, settings)
+
+        assert [r.job.title for r in data.best_bets] == ["Backend Engineer III", "Senior Engineer"]
+
     def test_sorts_by_evidence_coverage_percent_within_section(self, db: Database, settings):
         company = seed_company(db)
         low = seed_job(db, settings, company, "1", "Role A", "x", 190000, 230000)
@@ -229,6 +245,39 @@ class TestRankingAndGrouping:
         data = assemble_report_data(db, settings)
 
         assert [r.job.title for r in data.best_bets] == ["Role B", "Role A"]
+
+    def test_age_orders_a_tier_before_coverage_but_never_before_a_gap(self, db: Database, settings):
+        def posting(number: int, title: str, days_old: int, coverage: int, items=()):
+            published = (datetime.now(UTC) - timedelta(days=days_old)).isoformat()
+            job = seed_job(db, settings, company, str(number), title, published_at=published)
+            db.save_evaluation(
+                make_evaluation(
+                    job.id,
+                    Verdict.PLAUSIBLE_MATCH,
+                    evidence_coverage_percent=coverage,
+                    requirement_evidence=list(items),
+                )
+            )
+
+        company = seed_company(db)
+        posting(1, "Evergreen", days_old=400, coverage=95)
+        posting(2, "Month old", days_old=30, coverage=90)
+        posting(3, "New", days_old=3, coverage=78)
+        posting(4, "New too", days_old=12, coverage=80)  # same band, so coverage decides
+        met = RequirementEvidence(
+            requirement="GraphQL",
+            importance=RequirementImportance.CENTRAL,
+            evidence_classification=EvidenceClassification.CREDIBLY_TRANSFERABLE,
+            candidate_evidence="REST APIs",
+            posting_evidence="GraphQL experience",
+        )
+        posting(5, "Today, one transfer", days_old=0, coverage=95, items=[met])
+
+        data = assemble_report_data(db, settings)
+
+        assert [r.job.title for r in data.best_bets] == ["New too", "New", "Month old", "Evergreen"]
+        assert [r.job.title for r in data.growth_bets] == ["Today, one transfer"]
+        assert "(400 days ago)" in render_markdown(data)
 
     def test_compensation_does_not_override_evidence_coverage(self, db: Database, settings):
         # The core anti-goal from the spec: a much higher salary must not out-rank a role the
@@ -501,6 +550,22 @@ class TestTiersFollowWhatTheCandidateLacks:
             self._section(db, settings, Verdict.STRONG_MATCH, ScopeFit.AT_LEVEL, items)
             == "best_bets"
         )
+
+    @pytest.mark.parametrize(
+        ("confidence", "section"), [(0.3, "attractive_stretches"), (0.5, "best_bets")]
+    )
+    def test_a_match_the_model_barely_believes_is_a_stretch(
+        self, db: Database, settings, confidence: float, section: str
+    ):
+        # Observed: a posting with a company blurb and no requirements had none missing, so it came
+        # out a Best Bet at 0.3 confidence.
+        company = seed_company(db)
+        job = seed_job(db, settings, company, "1", "Platform Engineer", "x", 190000, 230000)
+        db.save_evaluation(make_evaluation(job.id, Verdict.PLAUSIBLE_MATCH, confidence=confidence))
+
+        data = assemble_report_data(db, settings)
+
+        assert [row.job.id for row in getattr(data, section)] == [job.id]
 
     # A central requirement met only by transfer competes against applicants who have the thing
     # itself (REST APIs against a team whose API layer is GraphQL), so it counts like a missing one.
@@ -1152,10 +1217,8 @@ class TestRegressionFixtures:
         markdown = render_markdown(data)
         best_bets_index = markdown.index("## Best Bets")
         stretches_index = markdown.index("## Attractive Stretches")
-        goodfit_index = markdown.index("GoodFit Fintech")
         stark_index = markdown.index("Stark Industries")
-        assert best_bets_index < stretches_index
-        assert best_bets_index < goodfit_index < stretches_index
-        assert stretches_index < stark_index
+        assert best_bets_index < markdown.index("### GoodFit Fintech") < stretches_index
+        assert stretches_index < stark_index  # not in the Apply next list above, either
         # Every shortlisted role carries its link, Stretches included (they once had none).
         assert "- Apply: https://vandelay.example/jobs/c6d43e21/apply" in markdown[stretches_index:]

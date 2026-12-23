@@ -5,7 +5,7 @@ import datetime as dt
 
 import pytest
 
-from jobscan.applications import load_applications, load_pauses, normalize_url
+from jobscan.applications import load_applications, load_passes, load_pauses, normalize_url
 from jobscan.db import Database
 from jobscan.evaluate import evaluate_all
 from jobscan.models import Verdict
@@ -15,7 +15,7 @@ from jobscan.reports.data import assemble_report_data
 from jobscan.reports.json_report import build_json_report
 from jobscan.reports.markdown_report import render_markdown
 from jobscan.timeutil import SEATTLE_TZ
-from tests.fakes import seed_company, seed_job, strong_match_client
+from tests.fakes import make_evaluation, seed_company, seed_job, strong_match_client
 
 
 def seed_vandelay_posting(db: Database, settings):
@@ -51,9 +51,22 @@ def write_pause(settings, company: str, until: str, reason: str = "") -> None:
     )
 
 
+def write_passed(settings, url: str, reason: str = "") -> None:
+    settings.applications_path.write_text(
+        f"applications: []\npassed:\n  - url: {url}\n    passed_on: 2026-10-01\n    reason: {reason}\n",
+        encoding="utf-8",
+    )
+
+
 class TestLoading:
     def test_no_file_means_no_applications(self, settings):
         assert load_applications(settings.applications_path) == []
+        assert load_passes(settings.applications_path) == []
+
+    def test_a_passed_posting_needs_a_reason(self, settings):
+        write_passed(settings, "https://vandelay.example/jobs/1")
+        with pytest.raises(ValueError, match="vandelay.example/jobs/1: a passed posting needs a"):
+            load_passes(settings.applications_path)
 
     def test_dates_are_parsed(self, settings):
         write_applications(settings, entry("https://vandelay.example/jobs/1"))
@@ -147,7 +160,7 @@ class TestReport:
         markdown = render_markdown(data)
 
         assert "**3** applications — 1 awaiting a reply, 1 interviewing, 1 rejected" in markdown
-        assert "| Applied | Role | Status | Where it stands |" in markdown
+        assert "| Applied | Role | Posting's age then | Status | Where it stands |" in markdown
         assert "| Rejected 2026-09-23 |" in markdown
         assert "| Interviewing |" in markdown
         assert "| No reply yet (23 days) |" in markdown
@@ -250,3 +263,70 @@ class TestReport:
 
         assert "applied_on" in path.read_text(encoding="utf-8").splitlines()[0]
         assert "2026-09-24" in path.read_text(encoding="utf-8")
+
+    def test_apply_next_is_one_role_per_company_and_skips_recent_applications(
+        self, db: Database, settings, monkeypatch
+    ):
+        monkeypatch.setattr(
+            report_data, "now_seattle", lambda: dt.datetime(2026, 10, 24, 9, tzinfo=SEATTLE_TZ)
+        )
+        for name in ("Vandelay Industries", "Stark Industries", "Tyrell Corporation"):
+            company = seed_company(db, name)
+            for number in (1, 2):
+                job = seed_job(db, settings, company, f"{company.board_id}-{number}")
+                db.save_evaluation(make_evaluation(job.id))
+        write_applications(
+            settings,
+            # A month and a day ago: Stark is back. Yesterday: Tyrell isn't.
+            entry("https://stark.example/jobs/9", "2026-09-23", company="Stark Industries"),
+            entry("https://tyrell.example/jobs/9", "2026-10-23", company="tyrell corporation"),
+        )
+
+        data = assemble_report_data(db, settings)
+
+        assert len(data.best_bets) == 6
+        assert sorted(r.company.name for r in data.apply_next) == [
+            "Stark Industries",
+            "Vandelay Industries",
+        ]
+        queue, _, rest = render_markdown(data).partition("## Run statistics")
+        assert queue.count("https://vandelay.example/jobs/vandelayindustries-") == 1
+        assert "$180,000 - $220,000 / year" in queue
+        assert "| 1 before: 1 awaiting a reply; last 2026-09-23 |" in queue
+        assert "- Your applications here: 1 before: 1 awaiting a reply; last 2026-10-23" in rest
+
+    def test_a_passed_posting_leaves_the_shortlist_with_its_reason(self, db: Database, settings):
+        seed_vandelay_posting(db, settings)
+        evaluate_all(db, settings, client=strong_match_client())
+        write_passed(settings, "https://vandelay.example/jobs/1/", reason="on-call every week")
+
+        data = assemble_report_data(db, settings)
+
+        assert data.best_bets == [] and data.apply_next == []
+        assert (
+            "- Vandelay Industries — Senior Backend Engineer (2026-10-01): on-call every week"
+            in render_markdown(data)
+        )
+        assert build_json_report(data)["passed"][0]["reason"] == "on-call every week"
+
+    def test_applications_show_how_old_the_posting_was(self, db: Database, settings, monkeypatch):
+        monkeypatch.setattr(
+            report_data, "now_seattle", lambda: dt.datetime(2026, 10, 24, 9, tzinfo=SEATTLE_TZ)
+        )
+        company = seed_company(db, "Vandelay Industries")
+        seed_job(db, settings, company, "1", published_at="2026-09-01T12:00:00Z")
+        seed_job(db, settings, company, "2", published_at="2026-10-09T12:00:00Z")
+        seed_job(db, settings, company, "3")  # the board gives no date
+        write_applications(
+            settings,
+            entry("https://vandelay.example/jobs/1", applied_on="2026-09-11"),
+            entry("https://vandelay.example/jobs/2", applied_on="2026-10-10"),
+            entry("https://vandelay.example/jobs/3", applied_on="2026-10-24"),
+        )
+
+        data = assemble_report_data(db, settings)
+
+        assert [row.posting_age_days for row in data.applications] == [10, 1, None]
+        markdown = render_markdown(data)
+        assert "| 1 day | No reply yet (14 days) |" in markdown
+        assert "| unknown | No reply yet (0 days) |" in markdown

@@ -23,6 +23,8 @@ def _job_dict(row) -> dict:
         else None,
         "title": job.title,
         "applied_on": row.applied_on.isoformat() if row.applied_on else None,
+        "age_days": row.age_days,
+        "unconfirmed_since": row.unconfirmed_since.isoformat() if row.unconfirmed_since else None,
         "location_raw": job.location_raw,
         "remote_scope": job.remote_scope.value,
         "employment_type": job.employment_type.value,
@@ -118,6 +120,7 @@ def build_json_report(data: ReportData) -> dict:
                 if r.application.status_on
                 else None,
                 "days_waiting": r.days_waiting,
+                "posting_age_days": r.posting_age_days,
                 "standing": r.standing,
             }
             for r in data.applications
@@ -131,6 +134,17 @@ def build_json_report(data: ReportData) -> dict:
             }
             for r in data.paused
         ],
+        "passed": [
+            {
+                "company": r.company.name,
+                "title": r.job.title,
+                "url": r.passed.url,
+                "passed_on": r.passed.passed_on.isoformat(),
+                "reason": r.passed.reason,
+            }
+            for r in data.passed
+        ],
+        "apply_next": [r.job.posting_url for r in data.apply_next],
         "best_bets": [_job_dict(r) for r in data.best_bets],
         "growth_bets": [_job_dict(r) for r in data.growth_bets],
         "attractive_stretches": [_job_dict(r) for r in data.attractive_stretches],
