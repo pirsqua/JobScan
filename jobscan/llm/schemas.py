@@ -101,8 +101,8 @@ class SpecialistTenureAssessment(BaseModel):
 
 
 class JobEvaluationResult(BaseModel):
-    # Field order is generation order — the model writes the JSON in schema order (verified live)
-    # with thinking off, so this schema IS the model's reasoning sequence. Evidence and analysis
+    # Field order is generation order — the model writes the JSON in schema order (verified live),
+    # so beyond a short think first, this schema IS the model's reasoning sequence. Evidence and analysis
     # come first and the verdict near the end. Observed live with the verdict first: the model committed to
     # "reject" for a posting, then wrote in primary_rejection_reason that it had no reason to reject
     # ("[correction: no healthcare issue here] ... This role should not be a reject"); and

@@ -387,18 +387,24 @@ def _fingerprint(*parts: str) -> str:
     return hashlib.sha256("\x00".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
-def evaluation_rubric_version(profile_text: str, model: str, thinking: str | None) -> str:
+def evaluation_rubric_version(
+    profile_text: str, model: str, thinking: str | None, effort: str | None
+) -> str:
     """Short fingerprint of everything that decides a full evaluation's verdict — its system
-    prompt, schema, the rendered candidate profile, and the model and thinking setting that read
-    them. Recorded on every evaluation so verdicts made under an older rubric can be found and
-    refreshed (``evaluate --refresh-stale``)."""
-    return _fingerprint(
+    prompt, schema, the rendered candidate profile, and the model, thinking and effort settings
+    that read them. Recorded on every evaluation so verdicts made under an older rubric can be
+    found and refreshed (``evaluate --refresh-stale``)."""
+    parts = [
         JOB_EVAL_SYSTEM,
         json.dumps(JOB_EVALUATION_SCHEMA, sort_keys=True),
         profile_text,
         model,
         thinking or "",
-    )
+    ]
+    # Only when set, so verdicts made before the setting existed keep the version they carry.
+    if effort:
+        parts.append(effort)
+    return _fingerprint(*parts)
 
 
 def triage_rubric_version(profile_text: str, model: str, thinking: str | None) -> str:

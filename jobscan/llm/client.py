@@ -76,16 +76,20 @@ class AnthropicClient:
         timeout_seconds: int = 60,
         client: Any = None,
         thinking: str | None = None,
+        effort: str | None = None,
     ):
         """``thinking`` is the ``thinking.type`` sent with every call (``"disabled"``,
         ``"between_tools"``, ``"adaptive"``), or None to leave the model's default — which value
         turns thinking off depends on the model, so it's configured beside the model name.
+        ``effort`` is the ``output_config.effort`` sent with every call (``"low"`` to ``"max"``),
+        or None for the model's default; on a model that always thinks it sets how much.
 
         ``client`` is normally left as None, which creates a real ``anthropic.Anthropic``
         from ``api_key``. Tests pass in a stub object exposing ``.messages.create(...)`` instead
         of hitting the network."""
         self.model = model
         self.thinking = thinking
+        self.effort = effort
         if client is not None:
             self._client = client
         else:
@@ -99,7 +103,11 @@ class AnthropicClient:
         """This client with its calls sent through ``transport`` — anything exposing
         ``.messages.create(...)``, such as a ``jobscan.llm.batch.MessageBatcher``."""
         return AnthropicClient(
-            api_key=None, model=self.model, client=transport, thinking=self.thinking
+            api_key=None,
+            model=self.model,
+            client=transport,
+            thinking=self.thinking,
+            effort=self.effort,
         )
 
     def call_structured(
@@ -107,12 +115,12 @@ class AnthropicClient:
         system: str,
         user_message: str,
         schema: dict,
-        max_tokens: int = 2048,
+        max_tokens: int = 4096,
         cacheable_prefix: str | None = None,
     ) -> StructuredResult:
         """One JSON object matching ``schema`` (structured outputs). The model writes the
-        properties in the schema's order — verified live on Sonnet 5.5 and Haiku 5.5 — so with
-        thinking off, property order is the order it reasons in.
+        properties in the schema's order — verified live on Sonnet 5.6 and Haiku 5.5 — so
+        property order is the order it reasons in, after any thinking.
 
         ``system`` is identical on every call a given caller makes, so it's always marked
         cacheable — a batch of calls pays full input price for it once, then ~10% of it on every
@@ -132,15 +140,18 @@ class AnthropicClient:
         request: dict[str, Any] = {}
         if self.thinking is not None:
             request["thinking"] = {"type": self.thinking}
+        output_config: dict[str, Any] = {
+            "format": {"type": "json_schema", "schema": strict_input_schema(schema)}
+        }
+        if self.effort is not None:
+            output_config["effort"] = self.effort
         try:
             response = self._client.messages.create(
                 model=self.model,
                 max_tokens=max_tokens,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": content}],
-                output_config={
-                    "format": {"type": "json_schema", "schema": strict_input_schema(schema)}
-                },
+                output_config=output_config,
                 **request,
             )
         except anthropic.APIError as exc:
@@ -155,6 +166,9 @@ class AnthropicClient:
             raise LlmCallError(f"model declined to answer (refusal category: {category})")
         if stop_reason == "max_tokens":
             raise LlmCallError(f"response was cut off at max_tokens={max_tokens}")
+        if stop_reason == "schema_enforcement_failed":
+            # Also HTTP 200: the API gave up on matching the schema, so whatever came back is junk.
+            raise LlmCallError("the API could not make the response match the schema")
 
         # Read by block type: with thinking on, thinking blocks come before the answer.
         text = next(

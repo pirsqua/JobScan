@@ -118,11 +118,11 @@ class TestJobEvaluation:
         assert "additionalProperties" not in JOB_EVALUATION_SCHEMA
         assert list(schema["properties"]) == list(JOB_EVALUATION_SCHEMA["properties"])  # order kept
 
-    def test_the_thinking_setting_is_sent_only_when_configured(self, profile):
+    def test_thinking_and_effort_are_sent_only_when_configured(self, profile):
         sdk = FakeSdkClient([json_response(VALID_EVALUATION), json_response(VALID_EVALUATION)])
 
         evaluate_job(
-            AnthropicClient(api_key=None, model="m", client=sdk, thinking="between_tools"),
+            AnthropicClient(api_key=None, model="m", client=sdk, thinking="adaptive", effort="low"),
             profile,
             make_company(),
             make_job(),
@@ -134,8 +134,34 @@ class TestJobEvaluation:
             make_job(),
         )
 
-        assert sdk.messages.calls[0]["thinking"] == {"type": "between_tools"}
-        assert "thinking" not in sdk.messages.calls[1]
+        configured, default = sdk.messages.calls
+        assert configured["thinking"] == {"type": "adaptive"}
+        assert configured["output_config"]["effort"] == "low"
+        assert "thinking" not in default and "effort" not in default["output_config"]
+
+    def test_a_client_sent_through_a_transport_keeps_its_model_settings(self):
+        # The batcher takes over the calls this way; a dropped setting would judge a batched run
+        # under other rules than its rubric version records.
+        sdk = FakeSdkClient([json_response({"ok": True})])
+        client = AnthropicClient(
+            api_key=None, model="m", client=FakeSdkClient([]), thinking="adaptive", effort="low"
+        )
+
+        client.through(sdk).call_structured("system", "user", {"type": "object"})
+
+        call = sdk.messages.calls[0]
+        assert call["model"] == "m"
+        assert call["thinking"] == {"type": "adaptive"}
+        assert call["output_config"]["effort"] == "low"
+
+    def test_output_that_could_not_match_the_schema_is_an_error(self, profile):
+        # Sonnet 5.6 can stop this way with a normal 200; whatever text came back is not an answer.
+        response = json_response(VALID_EVALUATION)
+        response.stop_reason = "schema_enforcement_failed"
+        client = AnthropicClient(api_key=None, model="test-model", client=FakeSdkClient([response]))
+
+        with pytest.raises(LlmCallError, match="match the schema"):
+            evaluate_job(client, profile, make_company(), make_job())
 
     def test_thinking_blocks_before_the_answer_are_skipped(self, profile):
         response = json_response(VALID_EVALUATION)

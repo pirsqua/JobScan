@@ -52,11 +52,13 @@ def evaluate_job(
         system=JOB_EVAL_SYSTEM,
         user_message=user_message,
         schema=JOB_EVALUATION_SCHEMA,
-        # Observed live: the default 2048 was silently truncating ~99% of real calls
+        # Observed live: an old default of 2048 was silently truncating ~99% of real calls
         # (stop_reason="max_tokens") — requirement_evidence in particular is expensive (a list of
         # structured objects) and was missing from 93% of historical evaluations as a result,
         # masked as "no findings" by its empty-list default rather than a visible failure.
-        max_tokens=8192,
+        # Thinking counts toward this too: the longest of 96 Sonnet 5.6 runs at low effort took
+        # 4,838 tokens in all, 6,370 at medium.
+        max_tokens=12000,
         # The candidate profile (~1,900 tokens) is identical for every posting in a run —
         # cached alongside the always-cached system prompt/tool schema.
         cacheable_prefix=profile_block,

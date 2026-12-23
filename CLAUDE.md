@@ -37,7 +37,7 @@ without `--limit` against the full registry:
 4. After a real run, report the *actual* cost from `EvaluateStats.estimated_cost_usd()`, not the
    pre-run estimate.
 5. A change to the prompts (`jobscan/llm/prompts.py`), the output schemas, the rendered
-   candidate profile, or a model or its thinking setting changes the rubric version but does NOT
+   candidate profile, or a model or its thinking or effort setting changes the rubric version but does NOT
    re-judge cached verdicts — only `evaluate --refresh-stale` does. (Profile keys the renderer
    doesn't read, such as the code-only `candidate_state` or `excluded_time_zones`, don't change
    it.) Full evaluations and triage screen-outs carry separate versions: a profile change
@@ -60,10 +60,10 @@ without `--limit` against the full registry:
 
 ## LLM output schema — field order is reasoning order
 
-Each LLM call asks for one JSON object (structured outputs, `output_config.format`) with thinking
-off, and the model writes it in schema order (verified live on Sonnet 5.5 and Haiku 5.5), so the
-property order of `JobEvaluationResult` (`jobscan/llm/schemas.py`) is the order the model reasons
-in. Keep the evidence/analysis fields before `verdict`/`worth_applying`: with the verdict first, the
+Each LLM call asks for one JSON object (structured outputs, `output_config.format`), and the model
+writes it in schema order (verified live on Sonnet 5.6 and Haiku 5.5), so the property order of
+`JobEvaluationResult` (`jobscan/llm/schemas.py`) is the order the model reasons in. Sonnet 5.6 also
+thinks first, briefly at low effort (573 to 1,312 tokens in three calls, of about 3,400). Keep the evidence/analysis fields before `verdict`/`worth_applying`: with the verdict first, the
 model decided before analysing and then rationalized (it once rejected a posting and then wrote
 that it had no reason to). A test pins this order.
 
@@ -90,13 +90,22 @@ posting, not one; and near-misses (borderline + not worth applying, or an attrac
 only a frontend or hours gate rejects) get a second look in `evaluate_all`, keeping the result
 that lands in the better report section.
 
+Sonnet 5.6 at low effort was chosen by measurement (2026-12-22, 32 postings, three runs each): its
+re-runs landed in the same tier in 78 of 96 pairs, against 68 for Sonnet 5.5, 82 for Sonnet 5.6 at
+medium and 82 for Opus 5.6 at low. Opus was not better, only harsher and nearly twice the price: it
+gave 3 Best Bets in 96 runs, counting plainly met requirements as met only by transfer (any cloud for
+"cloud-hosted services"). On 19 postings the frontend and stack rules exist to catch, none of
+Sonnet 5.6's 57 runs came out above Attractive Stretches.
+
 The schema is converted by `jobscan.llm.client.strict_input_schema` at send time (the
 fingerprinted schema is unchanged), so the API guarantees the response's shape; Pydantic still
-checks ranges. No tool calls: Sonnet 5.5 rejects a forced `tool_choice`. Which `thinking.type`
-turns thinking off depends on the model (`between_tools` on Sonnet 5.5, a 400 everywhere else;
-`disabled` on Haiku 5.5), so it's set per model in `config/settings.yaml` beside the model name. A
-refusal (`stop_reason: "refusal"`, e.g. on offensive-security postings) raises `LlmCallError`, so
-the posting stays awaiting evaluation — never cache it as a reject.
+checks ranges. No tool calls: Sonnet 5.5 and 5.6 reject a forced `tool_choice`. Which
+`thinking.type` a model accepts depends on the model (Sonnet 5.6 always thinks, so only `adaptive`,
+with `anthropic_effort` setting how much; Sonnet 5.5 can turn it off with `between_tools`, Haiku 5.5
+with `disabled`), so both are set in `config/settings.yaml` beside the model name. A refusal
+(`stop_reason: "refusal"`, e.g. on offensive-security postings) or an answer the API couldn't fit to
+the schema (`"schema_enforcement_failed"`) raises `LlmCallError`, so the posting stays awaiting
+evaluation — never cache it as a reject.
 
 ## Triage skips must be substantiated
 

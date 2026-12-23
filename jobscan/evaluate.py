@@ -357,7 +357,10 @@ def evaluate_all(
     profile = load_profile(settings.profile_path)
     profile_text = render_profile_text(profile)
     full_rubric = evaluation_rubric_version(
-        profile_text, settings.anthropic_model, settings.anthropic_thinking
+        profile_text,
+        settings.anthropic_model,
+        settings.anthropic_thinking,
+        settings.anthropic_effort,
     )
     triage_rubric = triage_rubric_version(
         profile_text, settings.triage_model or "", settings.triage_thinking
@@ -372,6 +375,7 @@ def evaluate_all(
             max_retries=settings.anthropic_max_retries,
             timeout_seconds=settings.anthropic_timeout_seconds,
             thinking=settings.anthropic_thinking,
+            effort=settings.anthropic_effort,
         )
     if client is None and not dry_run:
         logger.warning(

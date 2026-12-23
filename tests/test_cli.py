@@ -44,6 +44,7 @@ def _clean_jobscan_env(monkeypatch):
         "JOBSCAN_ANTHROPIC_MODEL",
         "JOBSCAN_LOG_LEVEL",
         "JOBSCAN_ANTHROPIC_THINKING",
+        "JOBSCAN_ANTHROPIC_EFFORT",
         "JOBSCAN_TRIAGE_MODEL",
         "JOBSCAN_TRIAGE_THINKING",
     ):

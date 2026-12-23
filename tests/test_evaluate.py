@@ -753,7 +753,7 @@ class TestEstimatedCost:
         assert cost == pytest.approx(2000 * 3.0 / 1_000_000 + 500 * 15.0 / 1_000_000)
 
     def test_cache_reads_are_priced_at_the_models_own_rate(self, settings):
-        # Sonnet 5.5 and Opus 5.5 charge 0.05x for a cache read, not the usual 0.1x.
+        # Sonnet and Opus from 5.5 on charge 0.05x for a cache read, not the usual 0.1x.
         stats = EvaluateStats(cache_read_input_tokens=1_000_000)
         priced = dataclasses.replace(
             settings,
@@ -989,7 +989,10 @@ def profile_text(settings) -> str:
 
 def full_rubric(settings) -> str:
     return evaluation_rubric_version(
-        profile_text(settings), settings.anthropic_model, settings.anthropic_thinking
+        profile_text(settings),
+        settings.anthropic_model,
+        settings.anthropic_thinking,
+        settings.anthropic_effort,
     )
 
 
@@ -1038,21 +1041,19 @@ class TestRubricVersion:
         assert db.get_evaluation_for_job(job.id).rubric_version == triage_rubric(settings)
 
     def test_rubric_versions_change_with_the_profile_and_differ_by_kind(self):
-        assert evaluation_rubric_version("profile A", "m", None) != evaluation_rubric_version(
-            "profile B", "m", None
-        )
-        assert evaluation_rubric_version("profile A", "m", None) == evaluation_rubric_version(
-            "profile A", "m", None
-        )
-        assert triage_rubric_version("profile A", "m", None) != evaluation_rubric_version(
-            "profile A", "m", None
-        )
+        base = evaluation_rubric_version("profile A", "m", None, None)
+        assert evaluation_rubric_version("profile B", "m", None, None) != base
+        assert evaluation_rubric_version("profile A", "m", None, None) == base
+        assert triage_rubric_version("profile A", "m", None) != base
 
-    def test_rubric_versions_change_with_the_model_and_its_thinking_setting(self):
+    def test_rubric_versions_change_with_the_model_and_how_it_thinks(self):
         # A new model judges the same prompt differently, so its verdicts are a different rubric.
-        base = evaluation_rubric_version("profile", "claude-sonnet-5", "disabled")
-        assert evaluation_rubric_version("profile", "claude-sonnet-5-5", "disabled") != base
-        assert evaluation_rubric_version("profile", "claude-sonnet-5", "adaptive") != base
+        base = evaluation_rubric_version("profile", "claude-sonnet-5", "disabled", None)
+        assert evaluation_rubric_version("profile", "claude-sonnet-5-5", "disabled", None) != base
+        assert evaluation_rubric_version("profile", "claude-sonnet-5", "adaptive", None) != base
+        low = evaluation_rubric_version("profile", "claude-sonnet-5", "disabled", "low")
+        medium = evaluation_rubric_version("profile", "claude-sonnet-5", "disabled", "medium")
+        assert len({base, low, medium}) == 3
         assert triage_rubric_version("profile", "claude-haiku-5-5", None) != triage_rubric_version(
             "profile", "claude-haiku-4-5", None
         )

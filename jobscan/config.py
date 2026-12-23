@@ -41,7 +41,7 @@ class ModelPricing:
     input_per_million: float
     output_per_million: float
     # A cache read's price as a multiple of input_per_million: 0.1 on most models, 0.05 on
-    # Sonnet 5.5 and Opus 5.5.
+    # Sonnet and Opus from 5.5 on.
     cache_read_multiplier: float = 0.1
 
 
@@ -78,6 +78,9 @@ class Settings:
     # turns thinking off depends on the model, so it's configured beside the model name.
     anthropic_thinking: str | None = None
     triage_thinking: str | None = None
+    # The output_config.effort sent with the main model's calls: how much a model that always thinks
+    # does so. None leaves the model's default, which differs between models.
+    anthropic_effort: str | None = None
 
     def pricing_for(self, model_name: str) -> ModelPricing | None:
         return self.anthropic_pricing.get(model_name)
@@ -138,7 +141,7 @@ def load_settings(
         db_path=db_path,
         output_dir=output_dir,
         anthropic_model=env_or(
-            "JOBSCAN_ANTHROPIC_MODEL", raw.get("anthropic_model", "claude-sonnet-5-5")
+            "JOBSCAN_ANTHROPIC_MODEL", raw.get("anthropic_model", "claude-sonnet-5-6")
         ),
         anthropic_max_retries=int(raw.get("anthropic_max_retries", 3)),
         anthropic_timeout_seconds=int(raw.get("anthropic_timeout_seconds", 60)),
@@ -146,6 +149,7 @@ def load_settings(
         triage_model=env_or("JOBSCAN_TRIAGE_MODEL", raw.get("triage_model")) or None,
         anthropic_thinking=env_or("JOBSCAN_ANTHROPIC_THINKING", raw.get("anthropic_thinking"))
         or None,
+        anthropic_effort=env_or("JOBSCAN_ANTHROPIC_EFFORT", raw.get("anthropic_effort")) or None,
         triage_thinking=env_or("JOBSCAN_TRIAGE_THINKING", raw.get("triage_thinking")) or None,
         min_base_salary=int(candidate["min_base_salary"]),
         candidate_state=str(candidate["candidate_state"]),

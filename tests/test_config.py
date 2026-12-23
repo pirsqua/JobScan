@@ -12,7 +12,8 @@ SAMPLE_YAML = """
 db_path: custom/jobscan.db
 output_dir: custom_out
 anthropic_model: claude-test-model
-anthropic_thinking: between_tools
+anthropic_thinking: adaptive
+anthropic_effort: low
 triage_model: claude-test-small
 triage_thinking: disabled
 anthropic_max_retries: 5
@@ -63,10 +64,8 @@ class TestLoadSettings:
         settings = load_settings(settings_path=settings_path, env=env, load_dotenv_file=False)
 
         assert settings.anthropic_model == "claude-test-model"
-        assert (settings.anthropic_thinking, settings.triage_thinking) == (
-            "between_tools",
-            "disabled",
-        )
+        assert (settings.anthropic_thinking, settings.triage_thinking) == ("adaptive", "disabled")
+        assert settings.anthropic_effort == "low"
         assert settings.anthropic_max_retries == 5
         assert settings.anthropic_timeout_seconds == 90
         assert settings.log_level == "DEBUG"
@@ -145,8 +144,9 @@ class TestLoadSettings:
             settings_path=tmp_path / "does_not_exist.yaml", env=env, load_dotenv_file=False
         )
 
-        assert settings.anthropic_model == "claude-sonnet-5-5"
+        assert settings.anthropic_model == "claude-sonnet-5-6"
         assert settings.anthropic_thinking is None  # the model's own default
+        assert settings.anthropic_effort is None
         assert settings.registry_path == Path(env["JOBSCAN_DATA_DIR"]) / "jobscan_companies.yaml"
 
     def test_env_vars_override_yaml_values(self, settings_path: Path, env: dict):

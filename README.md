@@ -85,8 +85,7 @@ location decides remote eligibility.
 The engineering choices worth a look, for anyone reading the code:
 
 - **Field order is reasoning order.** Each LLM call returns one JSON object (structured outputs)
-  with thinking off, written in schema order, so `JobEvaluationResult`
-  (`jobscan/llm/schemas.py`) lists what the job is, then the evidence and analysis, then the
+  written in schema order, so `JobEvaluationResult` (`jobscan/llm/schemas.py`) lists what the job is, then the evidence and analysis, then the
   verdict. With the verdict first, the model decided and then rationalized.
 - **Code checks the model wherever it can.** A triage skip must quote the posting, and
   `skip_is_substantiated` (`jobscan/llm/triage.py`) verifies the quote and decides the title and
@@ -243,8 +242,8 @@ another settings file.
 
 Only `evaluate` (and `run`) spend money. Crawling, reporting, auditing and cache hits are free,
 and both LLM calls cache the shared system prompt and candidate profile. A full evaluation costs
-about 3.7 cents on Sonnet 5.5, nearly three quarters of it the evaluation the model writes, and a
-triage call a small fraction of a cent. A daily run sends only new or changed postings, so it
+about 3.9 cents on Sonnet 5.6 at low effort, over four fifths of it the model's thinking and
+answer, and a triage call a small fraction of a cent. A daily run sends only new or changed postings, so it
 usually costs $0.10 to $0.60. The first run over a new registry, and re-screening the whole cached
 set after a rubric change, are the expensive operations.
 
@@ -272,8 +271,8 @@ current model prices.
 ## Changing the rubric
 
 The screening rubric is the system prompts (`jobscan/llm/prompts.py`), the output schemas
-(`jobscan/llm/schemas.py`), your candidate profile, and the model and thinking setting that read
-them (`config/settings.yaml`). Every verdict records a fingerprint of the rubric it was made
+(`jobscan/llm/schemas.py`), your candidate profile, and the model, thinking and effort settings that
+read them (`config/settings.yaml`). Every verdict records a fingerprint of the rubric it was made
 under — full evaluations and triage screen-outs separately. Changing any of them doesn't re-judge
 cached verdicts; it marks them stale. `evaluate --refresh-stale` re-screens the stale ones. A
 profile change marks everything stale; an evaluation prompt, schema or model change only full
@@ -290,8 +289,8 @@ everything.
 - **`.env`** (never committed) — `ANTHROPIC_API_KEY`, your data folder (`JOBSCAN_DATA_DIR`: the
   personal files, and where `run` backs up the database), and optional overrides of
   `config/settings.yaml`: `JOBSCAN_DB_PATH`, `JOBSCAN_OUTPUT_DIR`, `JOBSCAN_ANTHROPIC_MODEL`,
-  `JOBSCAN_ANTHROPIC_THINKING`, `JOBSCAN_TRIAGE_MODEL`, `JOBSCAN_TRIAGE_THINKING` and
-  `JOBSCAN_LOG_LEVEL`.
+  `JOBSCAN_ANTHROPIC_THINKING`, `JOBSCAN_ANTHROPIC_EFFORT`, `JOBSCAN_TRIAGE_MODEL`,
+  `JOBSCAN_TRIAGE_THINKING` and `JOBSCAN_LOG_LEVEL`.
 - **`config/settings.yaml`** — main and triage model, pricing for cost estimates, crawl and
   evaluation concurrency (`crawl_workers`, `evaluate_workers`), HTTP settings, database and output
   paths, and the personal files' names (`personal_files`). Nothing personal.
