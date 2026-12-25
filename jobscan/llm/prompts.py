@@ -348,7 +348,10 @@ eligible states is not a mismatch.
 advocacy and the like under an engineering-sounding title.
 - required_unfamiliar_language: the posting requires proficiency in a primary language or \
 framework the candidate lacks ("5+ years of Go", "expert Rust", "deep React/TypeScript ownership") \
-and accepts none of the candidate's languages instead.
+and accepts none of the candidate's languages instead. Naming a kind of language accepts every \
+language of that kind: "a compiled object-oriented language, ideally Java" accepts C#. And a \
+framework written in a language the candidate uses at work ("strong Python/Django" when they know \
+Python but not Django) is a gap for the full evaluation to weigh, not an unfamiliar language.
 - required_specialty: the posting requires prior experience in a specialty the profile shows no \
 evidence of, or lists as not demonstrated — for example production ML/LLM/AI-agent systems, \
 security engineering, SRE or infrastructure platforms, low-level networking, mobile, embedded, or a \
