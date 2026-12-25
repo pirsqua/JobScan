@@ -17,6 +17,8 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
+from jobscan.profile import ProfileError, load_profile
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
 DEFAULT_DATA_DIR = REPO_ROOT / "private"
@@ -125,7 +127,10 @@ def load_settings(
     data_dir = Path(data_raw) if data_raw else DEFAULT_DATA_DIR
     names = {**DEFAULT_FILE_NAMES, **(raw.get("personal_files") or {})}
     profile_path = data_dir / names["profile"]
-    candidate = _candidate_facts(profile_path)
+    try:
+        candidate = load_profile(profile_path)
+    except ProfileError as exc:
+        raise SettingsError(f"{exc} — see config/candidate_profile.example.yaml") from exc
 
     pricing_raw = raw.get("anthropic_pricing", {}) or {}
     pricing = {
@@ -151,11 +156,11 @@ def load_settings(
         or None,
         anthropic_effort=env_or("JOBSCAN_ANTHROPIC_EFFORT", raw.get("anthropic_effort")) or None,
         triage_thinking=env_or("JOBSCAN_TRIAGE_THINKING", raw.get("triage_thinking")) or None,
-        min_base_salary=int(candidate["min_base_salary"]),
-        candidate_state=str(candidate["candidate_state"]),
-        candidate_state_name=str(candidate["candidate_state_name"]),
-        candidate_time_zone=str(candidate["candidate_time_zone"]),
-        candidate_excluded_time_zones=candidate["excluded_time_zones"],
+        min_base_salary=candidate.min_base_salary,
+        candidate_state=candidate.candidate_state,
+        candidate_state_name=candidate.candidate_state_name,
+        candidate_time_zone=candidate.candidate_time_zone,
+        candidate_excluded_time_zones=candidate.excluded_time_zones,
         log_level=env_or("JOBSCAN_LOG_LEVEL", raw.get("log_level", "INFO")),
         http_timeout_seconds=int(raw.get("http_timeout_seconds", 30)),
         http_user_agent=raw.get("http_user_agent", "JobScan/0.5"),
@@ -170,32 +175,5 @@ def load_settings(
     )
 
 
-_CANDIDATE_KEYS = (
-    "min_base_salary",
-    "candidate_state",
-    "candidate_state_name",
-    "candidate_time_zone",
-)
-
-
 class SettingsError(RuntimeError):
-    """Raised when a required candidate fact is missing from the profile."""
-
-
-def _candidate_facts(profile_path: Path) -> dict:
-    """The candidate's salary floor, state and time zone, read from the profile.
-    ``excluded_time_zones`` is optional."""
-    profile: dict = {}
-    if profile_path.exists():
-        profile = yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {}
-    facts = {key: profile.get(key) for key in _CANDIDATE_KEYS}
-    missing = [key for key, value in facts.items() if value is None]
-    if missing:
-        raise SettingsError(
-            f"{', '.join(missing)} missing — set them in the candidate profile ({profile_path}, in the data "
-            "folder JOBSCAN_DATA_DIR names); see config/candidate_profile.example.yaml"
-        )
-    facts["excluded_time_zones"] = tuple(
-        str(zone) for zone in profile.get("excluded_time_zones") or ()
-    )
-    return facts
+    """Raised when the settings, or the candidate profile they draw on, can't be used."""

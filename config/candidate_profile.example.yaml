@@ -1,31 +1,77 @@
-# Example candidate profile — a fictional candidate showing every key the pipeline reads. Copy it
-# into your data folder as candidate_profile.yaml (JOBSCAN_DATA_DIR, or private/; see
-# .env.example) and make it yours. It's fed to the LLM for job screening; the tests also use this file.
-# New top-level keys need a line in jobscan.llm.prompts.render_profile_text to reach the model.
+# Example candidate profile: a fictional candidate, with every key the pipeline reads. Copy it into
+# your data folder as candidate_profile.yaml (JOBSCAN_DATA_DIR, or private/; see .env.example) and
+# make it yours. The tests use this file too.
+#
+# `python -m jobscan profile` checks your copy and prints exactly what the models are sent. A key
+# that isn't here is an error, so a typo can't quietly drop a section. Only the first four keys are
+# required; an empty or missing section is left out. These comments never reach a model.
+#
+# State facts, once each. How to read a posting (what counts as required, that a nice-to-have isn't,
+# how to treat hidden Staff scope) is in the prompts already, the same for every candidate.
+
+# ---- 1. Facts the code checks -------------------------------------------------------------------
+# The pay, remote and working-hours rules the models read are written from these, so change the
+# number here and nowhere else.
+
+min_base_salary: 160000
+candidate_state: CO
+candidate_state_name: Colorado
+candidate_time_zone: Mountain
+# Optional: time zones whose working hours rule a posting out, required or merely preferred.
+excluded_time_zones: [Eastern]
+
+# ---- 2. What you have done ----------------------------------------------------------------------
+# Read by the triage and the evaluation: the evidence a posting's requirements are matched against.
 
 headline: >
   Backend-focused software engineer with approximately 10 years of experience building Python
-  services and data pipelines on AWS — APIs, integrations and relational databases, from design
+  services and data pipelines on AWS: APIs, integrations and relational databases, from design
   through deployment and production support. Targeting properly scoped Senior Engineer roles.
 
-location: Denver, CO (remote) — works a Mountain Time day
+location: Denver, CO
 
 education:
-  - B.S. in Computer Science — Example State University (2015)
+  - B.S. in Computer Science, Example State University (2015)
 
 certifications:
-  - "AWS Certified Developer – Associate"
+  - "AWS Certified Developer - Associate"
 
 work_history:
-  - Cyberdyne Systems (Denver) — Senior Software Engineer, 2020 to present.
-  - Nakatomi Trading — Software Engineer, 2015 to 2020.
+  - Cyberdyne Systems (Denver), Senior Software Engineer, 2020 to present.
+  - Nakatomi Trading, Software Engineer, 2015 to 2020.
 
-strongest_skills:
-  - Approximately 10 years of general software-engineering experience
-  - Strong Python, PostgreSQL, REST API and AWS experience
-  - Backend services, integrations, database work, automated testing and CI/CD
-  - Rebuilt a shipment-tracking API, cutting p95 latency from 2 seconds to 200 milliseconds
+# The section that matters most. Each skill goes under how you came by it, and that decides what a
+# posting asking for it gets:
+#   professional       you have done it: the requirement is met
+#   light_use          transferable; not enough when the posting asks for depth
+#   personal_projects  met when the posting asks for experience with it, transferable when it asks
+#                      for professional or production experience
+#   self_study         never enough on its own
+#   not_demonstrated   a gap, however close your other experience
+# "Transferable" clears the bar but counts against the role's tier when the requirement is central,
+# because other applicants will have the real thing.
+# Say how long, how recently and at what scale, and list each skill once.
+skills:
+  professional:
+    - "Python: 2015 to present, the main language throughout (FastAPI since 2020)"
+    - "PostgreSQL and SQL: schema design, indexing and query tuning, 2015 to present"
+    - "REST APIs and third-party integrations, including event-driven ones over SQS"
+    - "AWS: Lambda, SQS, RDS and CloudWatch in production since 2020"
+    - "Automated testing and CI/CD"
+  light_use:
+    - Django, Flask
+    - Docker
+  personal_projects:
+    - "A public ferry-timetable planner in Go, with 200+ tests"
+  self_study:
+    - Kubernetes, from an online course
+  not_demonstrated:
+    - Deep, sustained ownership of extremely large-scale distributed systems
+    - Production LLM, AI-agent, retrieval-augmented-generation or vector-database systems
+    - Professional React, Angular or TypeScript work
+    - Formal people management
 
+# What you built and what came of it, with numbers.
 accomplishments:
   - "Shipment tracking (Python, FastAPI, PostgreSQL): rebuilt the tracking API used by carrier
     partners, cutting p95 latency from 2 seconds to 200 milliseconds."
@@ -34,59 +80,18 @@ accomplishments:
   - "Nakatomi Trading: maintained order-processing services and raised automated test coverage
     above 80%."
 
-# Listed on the resume without a project bullet above showing depth — credit as working
-# familiarity (credibly transferable), not as demonstrated production tenure.
-additional_skills:
-  - "Python web: Django, Flask"
-  - "AWS: Lambda, SQS, RDS, S3, CloudWatch"
-  - "Containers: Docker"
-  - "Testing: unit, integration and load testing"
+# ---- 3. What you want ---------------------------------------------------------------------------
+# Read by the triage and the evaluation, except work_interests.
 
-# Specialty areas outside current focus — read together with non_inflation_rules below: no direct
-# demonstrated evidence, so don't credit a posting's overlap with these as if it were proven.
-specialty_areas_outside_current_focus:
-  - Deep, sustained ownership of extremely large-scale distributed systems
-  - Production LLM, AI-agent, retrieval-augmented-generation or vector-database systems
-  - Deep professional React, Angular or TypeScript ownership
-  - Extensive formal people-management responsibility
-
-non_inflation_rules:
-  - Do not treat ~10 years of general software engineering as 10 years of experience in every
-    specialty a posting happens to mention.
-  - Do not infer repeated experience, massive production scale, or organization-wide influence
-    without direct evidence in the profile above.
-
-target_roles_prioritized:
+target_roles:
   - Senior Software Engineer
   - Senior Backend Engineer
   - Senior Python Engineer
   - Software Engineer III or IV
   - Backend-heavy full-stack roles where frontend development is genuinely secondary
 
-favored_work:
-  - Python
-  - REST APIs and integrations
-  - SQL and relational databases
-  - AWS, or cloud roles where AWS experience is accepted alongside Azure/GCP
-  - Testing, CI/CD, observability and production troubleshooting
-  - Owning services or features within an established team
-
-# Optional: what you'd enjoy working on, by the subject of the work. Each shortlisted role is then
-# judged love, like, passable, dislike or never, which orders the report's Apply next list. The fit
-# evaluation never sees this section, so it can't cost you a role you could get, and editing it
-# re-judges only the interest. Levels you leave out are worked out from the ones you give.
-# work_interests:
-#   love:
-#     - Maps, transport and anything that moves through a network
-#   passable:
-#     - Accounting software
-#   dislike:
-#     - Online advertising
-#   never:
-#     - Gambling
-
-# Not "do not target" — genuinely one-step-up categories.
-stretch_categories:
+# One step up: recommended only when the posting describes ordinary senior scope.
+stretch_roles:
   - Lead Software Engineer (only when scope reads as ordinary senior work, not org-wide ownership)
 
 do_not_target:
@@ -94,38 +99,41 @@ do_not_target:
     posting that also hires at Senior ("Senior/Staff", "Senior or Staff") is fine, at the Senior
     level.
   - Engineering-management roles requiring substantial direct-report experience
-  - Frontend-heavy roles
+  - Frontend-heavy roles, where building the UI is roughly a third of the job or more
+
+favored_work:
+  - Python
+  - REST APIs and integrations
+  - SQL and relational databases
+  - Testing, CI/CD, observability and production troubleshooting
+  - Owning services or features within an established team
 
 company_preferences:
   - Prefer mature product companies with established engineering organizations.
 
-qualification_interpretation_rules:
-  - '"AWS or Azure" is compatible.'
-  - "React familiarity is acceptable."
-  - "Strong React/TypeScript ownership is outside current fit."
-  - "Required production LLM or AI-agent integration is outside current fit."
-  - "A language the posting calls helpful, preferred or a plus is a growth area, not a disqualifier."
-
-min_base_salary: 160000
-# Read by code (factual filters and the triage guard), not shown to the model as such.
-candidate_state: CO
-candidate_state_name: Colorado
-candidate_time_zone: Mountain
-# Time zones whose working hours rule a posting out, required or merely preferred — the triage
-# guard's copy of the working-hours hard filter below. Leave it out to rule out none.
-excluded_time_zones: [Eastern]
-compensation_rule: >
-  Reject when the published maximum is below $160,000. Pass when the midpoint is at least
-  $160,000, or when $160,000 sits no higher than about 80% of the way from the range's minimum to
-  its maximum. Distinguish base salary from total compensation when a posting blends them.
-
+# Yours, on top of the ones every candidate has: U.S. remote from your state, hours that fit your
+# day, full-time, a product company (not consulting or staffing), a live posting, and published pay
+# that reaches your minimum.
 hard_filters:
-  - U.S. remote, available to an employee living in Colorado. A role tied to an office with no
-    remote option, or a hybrid arrangement, fails this filter.
-  - Working hours that fit a Mountain Time day. A role that requires or prefers working Eastern
-    Time hours fails this filter.
-  - Full-time employee position
-  - Employer principally builds and operates its own product or platform (not a consulting,
-    staffing or outsourcing firm)
-  - Current official posting that still accepts applications
-  - Published base-salary range with a credible path to at least $160,000
+  - Employer is not a gambling company
+
+# Optional: anything a reader of your profile would get wrong without being told.
+reading_notes:
+  - The Python at Nakatomi Trading was full-time development and counts in full toward years of
+    Python.
+
+# Optional: what you'd enjoy working on, by the subject of the work. Each shortlisted role is then
+# judged love, like, passable, dislike or never, which orders the report's Apply next list. Only
+# that check reads this, so it can't cost you a role you could get, and editing it re-judges only
+# the interest. Levels you leave out are worked out from the ones you give.
+work_interests:
+  love:
+    - Maps, transport and anything that moves through a network
+  like:
+    - Tools for other engineers
+  passable:
+    - Accounting software
+  dislike:
+    - Online advertising
+  never:
+    - Gambling

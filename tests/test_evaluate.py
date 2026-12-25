@@ -20,12 +20,12 @@ from jobscan.llm.batch import MessageBatcher
 from jobscan.llm.client import AnthropicClient
 from jobscan.llm.prompts import (
     evaluation_rubric_version,
-    load_profile,
     render_profile_text,
     triage_rubric_version,
 )
 from jobscan.models import CompanyClassification, EvaluateStats, ManualOverride, ScopeFit, Verdict
 from jobscan.normalize import compute_details_hash
+from jobscan.profile import load_profile
 from tests.fakes import (
     VALID_EVALUATION,
     FakeBatchSdk,

@@ -8,7 +8,7 @@ from jobscan import config, http_client
 from jobscan.config import ModelPricing, Settings
 from jobscan.db import Database
 from jobscan.models import AtsType, Company
-from tests.fakes import EXAMPLE_PROFILE, data_folder
+from tests.fakes import data_folder, write_profile
 
 
 @pytest.fixture(autouse=True)
@@ -55,7 +55,7 @@ def settings(tmp_path: Path) -> Settings:
         evaluate_workers=1,
         anthropic_api_key=None,
         # The committed example, never the candidate's real (private) profile.
-        profile_path=EXAMPLE_PROFILE,
+        profile_path=write_profile(tmp_path / "profile.yaml"),
         # Never the real applications file — tests that need applications write their own.
         applications_path=tmp_path / "applications.yaml",
     )

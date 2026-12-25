@@ -4,84 +4,108 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
-
-import yaml
 
 from jobscan.llm.schemas import INTEREST_SCHEMA, JOB_EVALUATION_SCHEMA, TRIAGE_SCHEMA
 from jobscan.models import Company, JobPosting
-
-
-def load_profile(profile_path: Path) -> dict:
-    return yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {}
+from jobscan.profile import CandidateProfile
 
 
 def _bullets(items: list[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-def render_profile_text(profile: dict) -> str:
-    return f"""Candidate headline: {profile.get("headline", "").strip()}
-Location: {profile.get("location", "")}
+def _pay_rule(floor: int) -> str:
+    return (
+        f"The published base range must reach ${floor:,}. It passes when its midpoint is at least "
+        f"${floor:,}, or when ${floor:,} sits no higher than about 80% of the way from its minimum "
+        "to its maximum, since the candidate can negotiate into the upper part of a band. It fails "
+        f"when ${floor:,} is only near the ceiling. When pay differs by place, use the range for "
+        "the candidate's location. Judge base salary, not total compensation. A passing range is a "
+        f"pass, full stop: a midpoint below ${floor:,} never counts against the role's scope, "
+        "coverage, verdict or worth-applying judgment, and higher pay never counts for them."
+    )
 
-Education:
-{_bullets(profile.get("education", []))}
 
-Certifications:
-{_bullets(profile.get("certifications", []))}
+def _hard_filters(profile: CandidateProfile) -> list[str]:
+    """The filters every candidate has, written from the same facts the code checks, then the
+    profile's own."""
+    zone = profile.candidate_time_zone
+    hours = f"Working hours that fit a {zone} Time day."
+    if profile.excluded_time_zones:
+        excluded = " or ".join(profile.excluded_time_zones)
+        hours += (
+            f" A role that requires or prefers working {excluded} Time hours, or living in "
+            f"{'those time zones' if len(profile.excluded_time_zones) > 1 else 'that time zone'}, "
+            "fails this filter — a stated preference "
+            f'("ideally with the ability to work within {profile.excluded_time_zones[0]} Time '
+            f'hours") fails it too. Overlap a {zone} day meets ("within ±4 hours of {zone} Time", '
+            f'"at least 4 hours of overlap with {profile.excluded_time_zones[0]} Time") is fine, '
+            "and so are the hours of any time zone not named here."
+        )
+    return [
+        (
+            f"U.S. remote, available to an employee living in {profile.candidate_state_name}. The "
+            "posting must affirmatively offer remote work (its location field, its text, or the ATS's "
+            "own structured workplace type). A role tied to an office, HQ or city with no remote "
+            'option stated fails this filter — "not confirmed remote" is a fail, not an open question '
+            "— and so does a hybrid arrangement. Once remote work is offered, "
+            f"{profile.candidate_state_name} is presumed eligible unless the posting excludes it or "
+            "limits remote work to specific states or regions that leave it out; a remote offer that "
+            "doesn't name eligible states is not a failure by itself"
+        ),
+        hours,
+        "Full-time employee position",
+        (
+            "Employer principally builds and operates its own product or platform (not a consulting, "
+            "staffing or outsourcing firm; not client-delivery/billable work)"
+        ),
+        "Current official posting that still accepts applications",
+        "Published base-salary range that passes the pay rule above",
+        *profile.hard_filters,
+    ]
 
-Work history:
-{_bullets(profile.get("work_history", []))}
 
-Strongest skills:
-{_bullets(profile.get("strongest_skills", []))}
-
-Representative accomplishments:
-{_bullets(profile.get("accomplishments", []))}
-
-Other skills listed on the resume (working familiarity — credit as transferable, not as
-demonstrated production tenure, unless an accomplishment above shows depth):
-{_bullets(profile.get("additional_skills", []))}
-
-Specialty areas outside current focus (no direct demonstrated evidence — do not credit a
-posting's overlap with these as if it were already proven):
-{_bullets(profile.get("specialty_areas_outside_current_focus", []))}
-
-Do not inflate the evidence above:
-{_bullets(profile.get("non_inflation_rules", []))}
-
-Prioritized target roles:
-{_bullets(profile.get("target_roles_prioritized", []))}
-
-Favored hands-on work:
-{_bullets(profile.get("favored_work", []))}
-
-Stretch categories (one_step_up at best, and only when the specific posting reads as ordinary
-senior scope rather than de facto staff/org-wide scope):
-{_bullets(profile.get("stretch_categories", []))}
-
-Do NOT target (roles to avoid recommending):
-{_bullets(profile.get("do_not_target", []))}
-
-Company-fit preferences:
-{_bullets(profile.get("company_preferences", []))}
-
-Qualification-language interpretation rules:
-{_bullets(profile.get("qualification_interpretation_rules", []))}
-
-Compensation rule: {profile.get("compensation_rule", "").strip()}
-Minimum acceptable base salary: ${profile["min_base_salary"]:,}
-
-Hard employment filters (already partially checked by code, verify from the text):
-{_bullets(profile.get("hard_filters", []))}
-"""
+def render_profile_text(profile: CandidateProfile) -> str:
+    """The profile as the triage and evaluation models read it. An empty section is left out."""
+    skills = profile.skills
+    sections = [
+        ("Candidate", profile.headline.strip()),
+        ("Location", profile.location),
+        ("Education", _bullets(profile.education)),
+        ("Certifications", _bullets(profile.certifications)),
+        ("Work history", _bullets(profile.work_history)),
+        ("Professional skills (done at work)", _bullets(skills.professional)),
+        ("Light use (some experience, not depth)", _bullets(skills.light_use)),
+        ("Personal projects (real work, but not employment)", _bullets(skills.personal_projects)),
+        ("Self-study only", _bullets(skills.self_study)),
+        ("Not demonstrated", _bullets(skills.not_demonstrated)),
+        ("Accomplishments at work", _bullets(profile.accomplishments)),
+        ("Target roles", _bullets(profile.target_roles)),
+        (
+            (
+                "Stretch roles (one_step_up at best, and only when the posting reads as ordinary senior "
+                "scope rather than de facto staff or org-wide scope)"
+            ),
+            _bullets(profile.stretch_roles),
+        ),
+        ("Do NOT target (roles to avoid recommending)", _bullets(profile.do_not_target)),
+        ("Favored hands-on work", _bullets(profile.favored_work)),
+        ("Company preferences", _bullets(profile.company_preferences)),
+        ("Notes for reading a posting against this candidate", _bullets(profile.reading_notes)),
+        ("Pay rule", _pay_rule(profile.min_base_salary)),
+        (
+            "Hard filters (partly checked by code already; verify from the text)",
+            _bullets(_hard_filters(profile)),
+        ),
+    ]
+    return "\n\n".join(f"{heading}:\n{body}" for heading, body in sections if body) + "\n"
 
 
 JOB_EVAL_SYSTEM = """You are a meticulous technical recruiter screening job postings for one specific \
 candidate, whose evidence boundary is given in the candidate profile below. Evaluate ONLY the \
 posting text given to you — do not assume facts not stated, and do not inflate the candidate's \
-background beyond what their profile documents. Do not treat ~15 years of general \
-software-engineering experience as 15 years in every specialty a posting happens to mention. Do \
+background beyond what their profile documents. Do not treat years of general \
+software-engineering experience as years in every specialty a posting happens to mention. Do \
 not convert one demonstrated project into "several" similar ones. Do not infer repeated \
 experience, massive production scale, or organization-wide influence without direct evidence.
 
@@ -125,7 +149,8 @@ is required and numpy is preferred. When a requirement accepts alternatives ("Go
 language such as Python", "Python or C#"), judge it against the alternative the candidate has — \
 that the team mostly works in the other one is at most a growth note. "Using technologies like \
 AWS, MySQL and Kubernetes" or "such as ..." names examples, not requirements — equivalent \
-experience (Azure, SQL Server) meets it, as credibly_transferable rather than missing. Read the \
+experience (another cloud, another relational database) meets it, as credibly_transferable rather \
+than missing. Read the \
 posting's framing as a whole: when it says it doesn't \
 expect every item to be met, or that eagerness to learn is what's essential, the technologies it \
 lists are preferred unless one is individually marked as required. Never treat a preferred \
@@ -179,8 +204,8 @@ collaboration, aspirational "build things we haven't imagined" language, or a mi
 generalist culture. Staff scope is breadth of influence beyond one team, not initiative within it. \
 For example, "owning and delivering quarterly goals for your team, leading engineers on your team \
 through ambiguity, advocating for good practices beyond your team through writing and tech talks" \
-is an ordinary senior/tech-lead expectation at a structured company — not a staff signal and not a \
-growth dimension (technical leadership is a match for this candidate); "set technical direction \
+is an ordinary senior/tech-lead expectation at a structured company — not a staff signal, and not a \
+growth dimension for a candidate who has led engineers on a project; "set technical direction \
 across several teams" or "be the technical authority for the platform" is a staff signal. Put \
 relevant signals in `hidden_staff_signals`.
 
@@ -197,7 +222,7 @@ meet: a low years-of-experience minimum, "previous work or internship experience
 expectations (code review, debugging, designing a multi-component system) describe the hiring bar, \
 not junior work (observed: a Senior backend role paying $195,000-$255,000 called below_level for \
 that alone, pushing it out of the Best Bets). Being below level is not a reason \
-to reject: when the pay passes the compensation rule and the work is a backend fit, give the \
+to reject: when the pay passes the pay rule and the work is in the candidate's lane, give the \
 verdict the evidence supports, exactly as for an at_level role (observed: an "early-career, 1.5+ \
 years" backend role paying $165,000-$225,000 at 95% coverage was rejected for its level alone).
    A role is NOT one_step_up merely because its title says "Senior" or because several \
@@ -227,12 +252,11 @@ however good the technical fit. A remote offer that simply doesn't list eligible
 failure — e.g. a role listed at a city whose text offers working "100% remotely" passes.
 
 Also determine whether the employer is a product company or a consulting/client-delivery shop \
-from this posting's own language, whether frontend/deep-AWS-or-GCP/AI-agent/distributed-systems \
-ownership is central, and whether a base offer at the candidate's minimum salary is credible from \
-the published range under the candidate's compensation rule (explicitly distinguish base salary from total \
-compensation if the posting blends them). Compensation is a pass/fail gate: once a range passes \
-it, a midpoint below that minimum is not a gap and must not lower scope_fit, coverage, the verdict or \
-worth_applying — note it as a minor caveat at most.
+from this posting's own language, and whether the published range passes the candidate's pay rule \
+(explicitly distinguish base salary from total compensation if the posting blends them). Pay is a \
+pass/fail gate: once a range passes it, a midpoint below the candidate's minimum is not a gap and \
+must not lower scope_fit, coverage, the verdict or worth_applying — note it as a minor caveat at \
+most.
 
 Write `why_this_is_or_is_not_gettable` as a concise, specific verdict on interview/offer \
 plausibility grounded in scope_fit and evidence_coverage_percent — not a restatement of the \
@@ -326,7 +350,7 @@ advocacy and the like under an engineering-sounding title.
 framework the candidate lacks ("5+ years of Go", "expert Rust", "deep React/TypeScript ownership") \
 and accepts none of the candidate's languages instead.
 - required_specialty: the posting requires prior experience in a specialty the profile shows no \
-evidence of, or lists outside current focus — for example production ML/LLM/AI-agent systems, \
+evidence of, or lists as not demonstrated — for example production ML/LLM/AI-agent systems, \
 security engineering, SRE or infrastructure platforms, low-level networking, mobile, embedded, or a \
 frontend-centered role.
 
@@ -438,15 +462,16 @@ models or computes, not a feature you could argue is in there somewhere.
 - never: they rule it out, or the work mainly serves something they rule out."""
 
 
-def render_interests(profile: dict) -> str:
+def render_interests(profile: CandidateProfile) -> str:
     """The profile's ``work_interests`` as text, or "" without any. Kept out of
     ``render_profile_text``, so that tastes never sway a judgment of fit and editing them
     re-judges no verdicts."""
-    interests = profile.get("work_interests") or {}
+    if profile.work_interests is None:
+        return ""
     return "\n\n".join(
-        f"{level.capitalize()}:\n{_bullets(interests[level])}"
-        for level in ("love", "like", "passable", "dislike", "never")
-        if interests.get(level)
+        f"{level.capitalize()}:\n{_bullets(items)}"
+        for level, items in profile.work_interests
+        if items
     )
 
 

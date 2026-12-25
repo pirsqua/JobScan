@@ -61,13 +61,20 @@ class RequirementEvidenceItem(BaseModel):
     # Node.js backend experience" on a Node.js team, and production Kubernetes the candidate had
     # only self-studied (observed on two postings). The report counts a central transfer against
     # the tier like a missing item, so it has to mean a different tool for the same work.
+    #
+    # The profile says how each skill was gained and this says what that counts as, in one place.
+    # Observed with the profile giving verdicts of its own: it called a personal LLM project
+    # "demonstrated" and this called anything not done professionally weakly inferred, so two runs of
+    # a posting differed on whether it counted against the tier in 15% of pairs, against 7% since.
     evidence_classification: EvidenceClassification = Field(
         description="How the candidate's professional record meets this item, judged against the "
         "technology this team actually uses, from the posting and day_to_day_work. "
         "directly_demonstrated: the candidate has done this work with that technology, or the "
         "posting names none, or the posting itself accepts alternatives and the candidate has one "
         '("Java, Kotlin, or another object-oriented language" for a C# developer, "Python or '
-        'Go" for a Python developer), whatever the team mostly writes. Details listed under '
+        'Go" for a Python developer), whatever the team mostly writes. "APIs in a cloud environment" '
+        'names no cloud and "APIs with FastAPI or similar" accepts any framework, so an Azure '
+        "developer's Python APIs meet both on an AWS team. Details listed under "
         "work the candidate has plainly done need not "
         "each be spelled out: designing REST APIs covers versioning and auth, and building "
         "third-party API integrations covers retries and pagination. credibly_transferable: the "
@@ -80,7 +87,14 @@ class RequirementEvidenceItem(BaseModel):
         "adjacent their experience: Node.js services when every backend they built is in other "
         'languages; production Kubernetes from self-study alone; "demonstrated experience with '
         'workflow orchestration (Temporal, Argo) or event-driven pipelines (Kafka)" backed by one '
-        "small workflow built years ago. not_demonstrated: nothing in the profile bears on it."
+        "small workflow built years ago. not_demonstrated: nothing in the profile bears on it, or "
+        "the profile lists it as not demonstrated. When the item asks for a skill the profile "
+        "lists outside its professional skills, the group it is listed in decides. Light use: "
+        "credibly_transferable, or weakly_inferred when the item asks for depth in it. Personal "
+        "project: directly_demonstrated when the item asks for experience or familiarity with that "
+        'kind of work ("hands-on experience building with LLMs"), credibly_transferable when it '
+        'asks for professional, production or enterprise experience with it ("shipped LLM features '
+        'to customers"). Self-study: weakly_inferred at most.'
     )
 
     @model_validator(mode="after")
@@ -122,8 +136,8 @@ class JobEvaluationResult(BaseModel):
         'registry services."'
     )
     work_fit: WorkFit = Field(
-        description="That day-to-day work against the candidate's demonstrated lane (strongest "
-        "skills and favored work) and the specialty areas outside current focus. in_lane: the "
+        description="That day-to-day work against the candidate's demonstrated lane (professional "
+        "skills and favored work) and what the profile lists as not demonstrated. in_lane: the "
         "work is mostly in stacks and domains the candidate has shown, or that the profile treats "
         "as compatible; a minor frontend or tooling share is fine. partly_outside: a substantial "
         "share of the work, roughly a third or more, is in a stack or specialty the candidate "
@@ -136,7 +150,7 @@ class JobEvaluationResult(BaseModel):
     frontend_fit: FrontendFit = Field(
         description="How much of that day-to-day work is building user interfaces (React, "
         "Angular, Vue, TypeScript UIs), against what the candidate's profile accepts — its "
-        "do-not-target list and qualification rules. too_heavy: the profile rules out "
+        "do-not-target list. too_heavy: the profile rules out "
         "frontend-heavy work and building UI is a substantial, regular part of this job, roughly "
         "a third of it or more — e.g. a full-stack role shipping product features across a React "
         "frontend and the API behind it. compatible: the profile accepts that share — "
@@ -172,9 +186,9 @@ class JobEvaluationResult(BaseModel):
         description="Material central, REQUIRED parts of the role not already demonstrated at "
         "roughly the required level. Never a preferred/helpful/learnable item, a new business "
         "domain the posting doesn't require prior experience in, working with ambiguity, "
-        "tech-leading or owning delivery within the team (technical leadership is a match), a "
-        'technology named only as an example ("using technologies like AWS, MySQL and '
-        'Kubernetes" — equivalent Azure/SQL Server experience meets it), or an interest. Omit '
+        "tech-leading or owning delivery within the team when the candidate has led engineers on a "
+        'project, a technology named only as an example ("using technologies like AWS, MySQL and '
+        'Kubernetes" — experience with an equivalent meets it), or an interest. Omit '
         "minor tool differences.",
     )
     hidden_staff_signals: list[str] = Field(
@@ -211,7 +225,7 @@ class JobEvaluationResult(BaseModel):
         "hours and overlap the filter allows."
     )
     compensation_assessment: str = Field(
-        description="Whether the published range passes the candidate's compensation rule — a "
+        description="Whether the published range passes the candidate's pay rule — a "
         "pass/fail gate, not a score."
     )
     evidence: list[str] = Field(

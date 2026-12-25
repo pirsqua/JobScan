@@ -17,9 +17,11 @@ from jobscan.crawl import crawl_all
 from jobscan.db import Database
 from jobscan.evaluate import evaluate_all
 from jobscan.http_client import make_client
+from jobscan.llm.prompts import render_interests, render_profile_text
 from jobscan.logging_setup import configure_logging, get_logger
 from jobscan.models import AtsType, EvaluateStats, ManualOverride
 from jobscan.probe import probe_board
+from jobscan.profile import load_profile
 from jobscan.reports.csv_report import write_csv_report
 from jobscan.reports.data import ReportData, assemble_report_data
 from jobscan.reports.json_report import write_json_report
@@ -195,6 +197,17 @@ def cmd_backup(args: argparse.Namespace, settings: Settings) -> int:
         print("No backup folder given and JOBSCAN_DATA_DIR is not set.", file=sys.stderr)
         return 1
     return _report_backup(settings, target)
+
+
+def cmd_profile(args: argparse.Namespace, settings: Settings) -> int:
+    """A profile with a problem never gets here: load_settings has already refused it."""
+    profile = load_profile(settings.profile_path)
+    print(f"# {settings.profile_path}\n# Sent with every triage and evaluation:\n")
+    print(render_profile_text(profile))
+    interests = render_interests(profile)
+    print("# Sent only with the interest check:\n" if interests else "# No work_interests section.")
+    print(interests)
+    return 0
 
 
 def cmd_companies_import(args: argparse.Namespace, settings: Settings) -> int:
@@ -373,6 +386,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_backup.add_argument("--to", default=None, help="Backup folder (default: JOBSCAN_DATA_DIR)")
     p_backup.set_defaults(func=cmd_backup)
+
+    p_profile = sub.add_parser(
+        "profile", help="Check the candidate profile and print what the models are sent of it."
+    )
+    p_profile.set_defaults(func=cmd_profile)
 
     p_audit = sub.add_parser("audit", help="Report every filtered posting and its reason.")
     p_audit.add_argument("--out", default=None, help="Output directory (default: ./out)")

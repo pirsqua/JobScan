@@ -11,7 +11,7 @@ import respx
 from jobscan.llm.client import AnthropicClient, LlmCallError
 from jobscan.llm.company_eval import classify_company, fetch_homepage_text
 from jobscan.llm.job_eval import evaluate_job
-from jobscan.llm.prompts import load_profile, render_profile_text
+from jobscan.llm.prompts import render_profile_text
 from jobscan.llm.schemas import JOB_EVALUATION_SCHEMA
 from jobscan.llm.triage import triage_job
 from jobscan.models import (
@@ -30,6 +30,7 @@ from jobscan.models import (
     Verdict,
     WorkFit,
 )
+from jobscan.profile import load_profile
 from tests.fakes import VALID_EVALUATION, FakeSdkClient, json_response, refusal_response
 
 NOW = datetime.now(UTC)

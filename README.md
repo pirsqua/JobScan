@@ -146,13 +146,8 @@ Copy-Item data\applications.example.yaml        "$data\applications.yaml"
 ```
 
 Then make them yours:
-- **`candidate_profile.yaml`** — your resume facts (skills, accomplishments, work history), the
-  roles you want and don't, how to read qualification language, and the hard filters. It also sets
-  the facts code uses: `min_base_salary`, `candidate_state` / `candidate_state_name` (the state
-  you can be employed in), `candidate_time_zone`, and optionally `excluded_time_zones` (zones whose
-  working hours rule a posting out, required or merely preferred). Every evaluation is judged
-  against this file, so it's where to tune what gets recommended. `work_interests` (optional) says
-  what you'd enjoy working on, for the interest check.
+- **`candidate_profile.yaml`** — who you are, for every evaluation; see
+  [The candidate profile](#the-candidate-profile). `python -m jobscan profile` checks it.
 - **`jobscan_companies.yaml`** — the companies to search; see [The employer registry](#the-employer-registry).
 - **`applications.yaml`** — delete the example entry; add one per role you apply to (see
   [Daily use](#daily-use)).
@@ -242,6 +237,7 @@ To see why postings were filtered out — useful for spotting a wrongly rejected
 | `run [--out DIR] [--limit N] [--refresh-stale] [--batch]` | `crawl`, `evaluate` and `report` in sequence, then a verified database backup into `JOBSCAN_DATA_DIR` if it is set |
 | `audit [--out DIR]` | Every filtered posting and the reason (factual filter, triage or full evaluation) |
 | `backup [--to DIR]` | Snapshot and verify the database now (default folder: `JOBSCAN_DATA_DIR`) — `run` already does this at its end |
+| `profile` | Check your candidate profile and print what each LLM call is sent of it. Free |
 | `companies import [file] [--replace\|--delete]` | Add/update companies from a YAML or CSV registry file (default: the registry in your data folder) |
 | `companies list [--all]` | List companies (active only unless `--all`) |
 | `companies probe <ats_type> <board_id>` | Dry-run one board through the real adapter and factual filters — what would reach evaluation, nothing stored, no LLM calls. Use it before adding a company |
@@ -282,6 +278,35 @@ logs no run, so the next report still shows the last real one. Each real run pri
 cost, computed from the pricing table in `config/settings.yaml` — keep that table in step with
 current model prices.
 
+## The candidate profile
+
+One YAML file, in three parts that reach different readers:
+
+| Part | Keys | Read by |
+|---|---|---|
+| Facts the code checks | `min_base_salary`, `candidate_state`, `candidate_state_name`, `candidate_time_zone`, `excluded_time_zones` | The code's filters, and the pay, remote and working-hours rules it writes for the models |
+| What you have done | `headline`, `education`, `work_history`, `skills`, `accomplishments`, ... | Triage and the full evaluation, as the evidence a posting's requirements are matched against |
+| What you want | `target_roles`, `do_not_target`, `favored_work`, `hard_filters`, ... | Triage and the full evaluation. `work_interests` goes only to the interest check |
+
+`skills` matters most. Each skill goes under how you came by it, and that decides what a posting
+asking for it gets:
+
+| Group | A requirement for it is |
+|---|---|
+| `professional` | met |
+| `light_use` | met only by transfer; not enough when the posting asks for depth |
+| `personal_projects` | met when the posting asks for experience with it, by transfer when it asks for professional or production experience |
+| `self_study` | never met on its own |
+| `not_demonstrated` | a gap |
+
+So write facts, once each, and leave the judging to the prompts. A profile that also gives verdicts
+("LLM experience is met") can contradict them: with one that did, two runs of the same posting landed
+in different tiers in 17% of pairs, against 10% once the profile held only facts (60 postings, three
+runs each).
+
+`python -m jobscan profile` prints exactly what each call is sent. An unknown key is an error, so a
+typo can't silently drop a section.
+
 ## Changing the rubric
 
 The screening rubric is the system prompts (`jobscan/llm/prompts.py`), the output schemas
@@ -292,10 +317,9 @@ cached verdicts; it marks them stale. `evaluate --refresh-stale` re-screens the 
 profile change marks everything stale; an evaluation prompt, schema or model change only full
 evaluations; a triage prompt or model change only triage screen-outs. Every evaluation is kept,
 so reverting a change brings the earlier verdicts back on the next `--refresh-stale` without new
-API calls. The profile's code-only keys (`candidate_state`, `candidate_state_name`,
-`candidate_time_zone`, `excluded_time_zones`) aren't part of the fingerprint. Neither is
-`work_interests`: interest checks are few and cheap, so the next `evaluate` simply redoes the ones
-whose interests, prompt, model or posting changed.
+API calls. Two profile keys aren't part of the fingerprint: `candidate_state`, which only the code
+reads, and `work_interests`: interest checks are few and cheap, so the next `evaluate` simply redoes
+the ones whose interests, prompt, model or posting changed.
 Dry-run a refresh first (`evaluate --dry-run --refresh-stale`), and validate a change on a handful
 of known postings — some that should pass, some that must stay rejected — before re-screening
 everything.
@@ -311,7 +335,7 @@ everything.
   evaluation concurrency (`crawl_workers`, `evaluate_workers`), HTTP settings, database and output
   paths, and the personal files' names (`personal_files`). Nothing personal.
 - **Your candidate profile** — everything about you, including the salary floor, state and time
-  zone; see [Getting started](#getting-started-windows-powershell).
+  zone; see [The candidate profile](#the-candidate-profile).
 
 ## The employer registry
 

@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import yaml
+
 from jobscan.db import Database
 from jobscan.llm.client import AnthropicClient
 from jobscan.models import (
@@ -40,6 +42,15 @@ def data_folder(path: Path) -> Path:
     """A personal data folder holding the committed example profile, never the owner's own."""
     path.mkdir(parents=True, exist_ok=True)
     shutil.copy(EXAMPLE_PROFILE, path / "candidate_profile.yaml")
+    return path
+
+
+def write_profile(path: Path, **sections: object) -> Path:
+    """The example profile without its ``work_interests``, so that a test which isn't about the
+    interest check needn't answer one, and with any ``sections`` given in place of its own."""
+    profile = yaml.safe_load(EXAMPLE_PROFILE.read_text(encoding="utf-8"))
+    del profile["work_interests"]
+    path.write_text(yaml.safe_dump(profile | sections, allow_unicode=True), encoding="utf-8")
     return path
 
 

@@ -31,11 +31,12 @@ from jobscan.models import (
     WorkingHoursFit,
 )
 from jobscan.normalize import compute_details_hash
+from jobscan.profile import CandidateProfile
 
 
 def evaluate_job(
     client: AnthropicClient,
-    profile: dict,
+    profile: CandidateProfile,
     company: Company,
     job: JobPosting,
 ) -> Evaluation:
@@ -59,8 +60,8 @@ def evaluate_job(
         # Thinking counts toward this too: the longest of 96 Sonnet 5.6 runs at low effort took
         # 4,838 tokens in all, 6,370 at medium.
         max_tokens=12000,
-        # The candidate profile (~1,900 tokens) is identical for every posting in a run —
-        # cached alongside the always-cached system prompt/tool schema.
+        # The candidate profile is identical for every posting in a run — cached alongside the
+        # always-cached system prompt/tool schema.
         cacheable_prefix=profile_block,
     )
 

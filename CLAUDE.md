@@ -38,9 +38,8 @@ without `--limit` against the full registry:
    pre-run estimate.
 5. A change to the prompts (`jobscan/llm/prompts.py`), the output schemas, the rendered
    candidate profile, or a model or its thinking or effort setting changes the rubric version but does NOT
-   re-judge cached verdicts — only `evaluate --refresh-stale` does. (Profile keys the renderer
-   doesn't read, such as the code-only `candidate_state` or `excluded_time_zones`, don't change
-   it.) Full evaluations and triage screen-outs carry separate versions: a profile change
+   re-judge cached verdicts — only `evaluate --refresh-stale` does. (The profile's `candidate_state`
+   and `work_interests` aren't in the rendered text, so they don't change it.) Full evaluations and triage screen-outs carry separate versions: a profile change
    re-screens everything, a `JOB_EVAL_SYSTEM`/schema/main-model change only full evaluations, a
    `TRIAGE_SYSTEM`/triage-model change only triage screen-outs. The per-posting message templates
    (`build_*_user_message`) are NOT fingerprinted — a material change there needs a deliberate
@@ -61,6 +60,21 @@ without `--limit` against the full registry:
 8. The interest check (`jobscan/llm/interest.py`) is the exception to 5: it covers only shortlisted
    roles, at about 0.7 cents each on the main model, so `evaluate` redoes one whenever anything it
    sent has changed (`interest_input_hash`, which does include the message template).
+
+## The profile holds facts; the prompts hold the rules
+
+`jobscan/profile.py` validates the file (an unknown key is an error) and `render_profile_text` turns
+it into what the models read. Keep judgments out of it: `skills` says how each skill was gained, and
+only `evidence_classification`'s description says which class that group gives. When the profile
+gave verdicts too ("LLM experience is met", against a schema calling anything not done
+professionally weakly inferred), two runs of a posting differed on whether an LLM requirement counted
+against the tier in 15% of pairs and landed in different tiers in 17%; with one rule, 7% and 10%
+(2026-12-25, 60 postings, three runs each). Measure any edit to that description the same way: one
+added sentence ("class an item naming several technologies by the one this team's work rests on")
+turned "APIs in a cloud environment" into an AWS item for an Azure candidate, and disagreement on API
+requirements went from 5% to 23%. The other way round, keep facts about the owner out of the prompts: they once said "~15 years" and "(Azure, SQL Server)",
+so any other profile was judged beside those. The pay, remote and working-hours rules are written by
+code from the same facts the filters check.
 
 ## Interest is judged apart from fit
 
@@ -162,8 +176,8 @@ check there may only turn a skip into a full evaluation — never the reverse.
 ## Typing conventions
 
 - Internal canonical models (`jobscan/models.py`): plain dataclasses, straightforward type hints.
-- External data (ATS API responses, LLM tool-call output): Pydantic, validated at the boundary
-  (`jobscan/adapters/schemas.py`, `jobscan/llm/schemas.py`). Don't validate internal/trusted data
+- External data (ATS API responses, LLM output, the hand-edited profile): Pydantic, validated at the
+  boundary (`jobscan/adapters/schemas.py`, `jobscan/llm/schemas.py`, `jobscan/profile.py`). Don't validate internal/trusted data
   with Pydantic just because it's available.
 - Avoid `Protocol`/generic-abstraction layers for simple test seams — a plainly-typed `Any`
   injectable parameter with a docstring (see `AnthropicClient.__init__`) is preferred over a

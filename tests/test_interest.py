@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 
 import pytest
@@ -14,14 +13,14 @@ from jobscan.db import Database
 from jobscan.evaluate import evaluate_all
 from jobscan.llm.batch import MessageBatcher
 from jobscan.llm.client import AnthropicClient
-from jobscan.llm.prompts import INTEREST_SYSTEM, load_profile, render_interests, render_profile_text
+from jobscan.llm.prompts import INTEREST_SYSTEM, render_interests, render_profile_text
 from jobscan.models import Interest
+from jobscan.profile import load_profile
 from jobscan.reports.csv_report import write_csv_report
 from jobscan.reports.data import assemble_report_data
 from jobscan.reports.json_report import build_json_report
 from jobscan.reports.markdown_report import render_markdown
 from tests.fakes import (
-    EXAMPLE_PROFILE,
     VALID_EVALUATION,
     FakeBatchSdk,
     FakeSdkClient,
@@ -31,15 +30,10 @@ from tests.fakes import (
     refusal_response,
     seed_company,
     seed_job,
+    write_profile,
 )
 
-INTERESTS = """
-work_interests:
-  love:
-    - Maps and transport networks
-  never:
-    - Gambling
-"""
+INTERESTS = {"love": ["Maps and transport networks"], "never": ["Gambling"]}
 
 
 def interest_response(level: str = "love", **tokens):
@@ -53,32 +47,27 @@ def client_for(sdk) -> AnthropicClient:
     return AnthropicClient(api_key=None, model="test-model", client=sdk)
 
 
-def write_profile(settings: Settings, interests: str) -> None:
-    settings.profile_path.write_text(
-        EXAMPLE_PROFILE.read_text(encoding="utf-8") + interests, encoding="utf-8"
-    )
-
-
 @pytest.fixture()
-def settings(settings: Settings, tmp_path) -> Settings:
+def settings(settings: Settings) -> Settings:
     """The usual test settings, with a profile that has a ``work_interests`` section."""
-    settings = dataclasses.replace(settings, profile_path=tmp_path / "profile.yaml")
-    write_profile(settings, INTERESTS)
+    write_profile(settings.profile_path, work_interests=INTERESTS)
     return settings
 
 
 class TestProfileSection:
-    def test_interests_never_reach_the_fit_evaluation(self, settings):
-        profile = load_profile(settings.profile_path)
-        assert render_profile_text(profile) == render_profile_text(load_profile(EXAMPLE_PROFILE))
+    def test_interests_never_reach_the_fit_evaluation(self, settings, tmp_path):
+        without = load_profile(write_profile(tmp_path / "without.yaml"))
+        assert render_profile_text(load_profile(settings.profile_path)) == render_profile_text(
+            without
+        )
 
     def test_levels_are_listed_from_love_to_never(self, settings):
         assert render_interests(load_profile(settings.profile_path)) == (
             "Love:\n- Maps and transport networks\n\nNever:\n- Gambling"
         )
 
-    def test_a_profile_without_the_section_has_none(self):
-        assert render_interests(load_profile(EXAMPLE_PROFILE)) == ""
+    def test_a_profile_without_the_section_has_none(self, tmp_path):
+        assert render_interests(load_profile(write_profile(tmp_path / "without.yaml"))) == ""
 
 
 class TestInterestCheck:
@@ -120,7 +109,7 @@ class TestInterestCheck:
         )
         evaluate_all(db, settings, client=client_for(sdk))
 
-        write_profile(settings, INTERESTS.replace("Gambling", "Ferries"))
+        write_profile(settings.profile_path, work_interests={**INTERESTS, "never": ["Ferries"]})
         stats = evaluate_all(db, settings, client=client_for(sdk), refresh_stale=True)
 
         assert (stats.sent_to_llm, stats.interests_judged) == (0, 1)

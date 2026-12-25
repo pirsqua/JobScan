@@ -100,7 +100,8 @@ class TestLoadSettings:
         data_dir = data_dir_with_profile(tmp_path, "min_base_salary: 150000\n")
 
         with pytest.raises(
-            SettingsError, match="candidate_state, candidate_state_name, candidate_time_zone"
+            SettingsError,
+            match="candidate_state is missing; candidate_state_name is missing; candidate_time_zone is",
         ):
             load_settings(
                 settings_path=settings_path,

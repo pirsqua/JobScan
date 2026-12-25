@@ -26,7 +26,6 @@ from jobscan.llm.job_eval import evaluate_job
 from jobscan.llm.prompts import (
     evaluation_rubric_version,
     interest_input_hash,
-    load_profile,
     render_interests,
     render_profile_text,
     triage_rubric_version,
@@ -49,6 +48,7 @@ from jobscan.models import (
     Verdict,
 )
 from jobscan.normalize import compute_details_hash
+from jobscan.profile import CandidateProfile, load_profile
 from jobscan.reports.data import shortlist_section
 
 logger = get_logger("evaluate")
@@ -227,7 +227,7 @@ class _Screening:
 def _screen(
     job: JobPosting,
     company: Company,
-    profile: dict,
+    profile: CandidateProfile,
     profile_text: str,
     client: AnthropicClient,
     triage_client: AnthropicClient | None,
