@@ -18,6 +18,8 @@ from jobscan.models import (
     CompanyClassification,
     Evaluation,
     EvidenceClassification,
+    Interest,
+    InterestJudgment,
     JobPosting,
     RawPosting,
     RequirementEvidence,
@@ -253,6 +255,19 @@ def seed_job(
     )
     job_id, _, _ = db.upsert_job(normalize_posting(raw, company, settings))
     return db.get_job(job_id)
+
+
+def make_interest(job_id: int, level: Interest = Interest.LOVE) -> InterestJudgment:
+    """An interest judgment to save straight to the database, no LLM involved."""
+    return InterestJudgment(
+        job_id=job_id,
+        interest=level,
+        subject="Route planning for ferries.",
+        reason="You love maps.",
+        model_name="test-model",
+        input_hash="x",
+        created_at=datetime.now(UTC),
+    )
 
 
 def make_evaluation(

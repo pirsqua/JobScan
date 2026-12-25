@@ -174,6 +174,18 @@ class WorkFit(str, Enum):
     OUTSIDE = "outside"
 
 
+class Interest(str, Enum):
+    """How much the candidate would enjoy a role's subject, by their profile's ``work_interests``.
+    Judged apart from whether they could get it, and only for shortlisted roles: it orders the
+    report's Apply next list and never moves a role between tiers."""
+
+    LOVE = "love"
+    LIKE = "like"
+    PASSABLE = "passable"
+    DISLIKE = "dislike"
+    NEVER = "never"
+
+
 class FrontendFit(str, Enum):
     """Whether the share of a role's work that is frontend UI work is one the candidate profile
     accepts. A candidate without professional React or Angular experience loses a frontend-heavy
@@ -407,6 +419,21 @@ class Evaluation:
 
 
 @dataclass
+class InterestJudgment:
+    """Whether the candidate would want a shortlisted role, by the subject of its work."""
+
+    job_id: int
+    interest: Interest
+    subject: str  # what the team's software is about, in one sentence
+    reason: str
+    model_name: str
+    # Fingerprint of everything the call sent: the prompt, schema, interests, model settings and
+    # the posting. A judgment whose input would differ today is made again.
+    input_hash: str
+    created_at: datetime
+
+
+@dataclass
 class ManualOverride:
     entity_type: str  # "job" | "company"
     entity_id: int
@@ -487,6 +514,10 @@ class EvaluateStats:
     triage_cache_creation_input_tokens: int = 0
     triage_cache_read_input_tokens: int = 0
     triage_model: str | None = None
+    # Shortlisted roles whose interest was judged this run (jobscan.llm.interest), and those a run
+    # without a client left unjudged. Not persisted; the tokens are in the main counts above.
+    interests_judged: int = 0
+    interests_unjudged: int = 0
     # Every LLM call of the run went through the Message Batches API (jobscan.llm.batch), which
     # bills half the standard rate for every kind of token.
     batched: bool = False

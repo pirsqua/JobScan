@@ -71,6 +71,20 @@ favored_work:
   - Testing, CI/CD, observability and production troubleshooting
   - Owning services or features within an established team
 
+# Optional: what you'd enjoy working on, by the subject of the work. Each shortlisted role is then
+# judged love, like, passable, dislike or never, which orders the report's Apply next list. The fit
+# evaluation never sees this section, so it can't cost you a role you could get, and editing it
+# re-judges only the interest. Levels you leave out are worked out from the ones you give.
+# work_interests:
+#   love:
+#     - Maps, transport and anything that moves through a network
+#   passable:
+#     - Accounting software
+#   dislike:
+#     - Online advertising
+#   never:
+#     - Gambling
+
 # Not "do not target" — genuinely one-step-up categories.
 stretch_categories:
   - Lead Software Engineer (only when scope reads as ordinary senior work, not org-wide ownership)

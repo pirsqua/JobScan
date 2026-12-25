@@ -9,6 +9,7 @@ from jobscan.companies import RegistryImportError, import_registry, parse_regist
 from jobscan.db import Database
 from jobscan.models import AtsType, CompanyClassification, RawPosting
 from jobscan.normalize import normalize_posting
+from tests.fakes import make_evaluation, make_interest
 
 CSV_CONTENT = """name,domain,careers_url,ats_type,board_id,classification,discovery_source,notes
 Vandelay Industries,vandelay.example,https://vandelay.example/careers,greenhouse,vandelay,product,manual,Known good employer
@@ -249,8 +250,11 @@ class TestRegistryImport:
             apply_url=None,
         )
         job = normalize_posting(raw, vandelay, settings)
-        db.upsert_job(job)
+        job_id, _, _ = db.upsert_job(job)
         assert db.count_jobs() == 1
+        # Rows in other tables that point at the job have to go first.
+        db.save_evaluation(make_evaluation(job_id))
+        db.save_interest(make_interest(job_id))
 
         new_path = tmp_path / "new.yaml"
         new_path.write_text(YAML_CONTENT, encoding="utf-8")

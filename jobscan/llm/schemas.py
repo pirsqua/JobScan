@@ -331,6 +331,25 @@ class TriageResult(BaseModel):
 TRIAGE_SCHEMA = TriageResult.model_json_schema()
 
 
+class InterestResult(BaseModel):
+    # The subject is written down before it's weighed against the candidate's interests.
+    subject: str = Field(
+        description="One plain sentence: what this team's software is about — the things it models "
+        'or computes, and who uses it. Name the subject, not the engineering around it: "loan '
+        'applications and credit decisions for a lender", never "scalable backend services".'
+    )
+    reason: str = Field(
+        description='One short sentence to the candidate, as "you": which of their stated '
+        "interests or dislikes that subject comes closest to, and how close it really is."
+    )
+    interest: Literal["love", "like", "passable", "dislike", "never"] = Field(
+        description="The level from the instructions that the reason supports."
+    )
+
+
+INTEREST_SCHEMA = InterestResult.model_json_schema()
+
+
 class CompanyClassificationResult(BaseModel):
     classification: CompanyClass
     confidence: float = Field(ge=0.0, le=1.0)

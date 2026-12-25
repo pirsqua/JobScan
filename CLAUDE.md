@@ -28,7 +28,7 @@ without `--limit` against the full registry:
    recent per-evaluation averages, so cost comes from real counts rather than a guess.
 2. State the estimated cost and confirm before running for real, unless the user already asked
    for the full run explicitly.
-3. `--limit N` caps real LLM calls (job evals + company classifications) per invocation — use it
+3. `--limit N` caps real LLM calls (of every kind) per invocation — use it
    for demos/samples instead of burning through the whole registry. `--batch` (Message Batches,
    half price) is the default choice for a refresh or any big run that can wait: each round of
    calls waits for its batch (minutes, up to a day), and it can't take `--limit`. The batcher
@@ -57,6 +57,19 @@ without `--limit` against the full registry:
    York copy's hybrid rejection). Changing its formula invalidates every stored `details_hash`, which would re-judge
    the whole pool; set the column to NULL in the same change so `Database._backfill_details_hash`
    recomputes it from the posting each verdict was judged on, then dry-run for the count.
+
+8. The interest check (`jobscan/llm/interest.py`) is the exception to 5: it covers only shortlisted
+   roles, at about 0.7 cents each on the main model, so `evaluate` redoes one whenever anything it
+   sent has changed (`interest_input_hash`, which does include the message template).
+
+## Interest is judged apart from fit
+
+`work_interests` in the profile (what the candidate would enjoy working on) goes only to the
+interest check. Keep it out of `render_profile_text`: in the fit evaluation, tastes would hide roles
+the candidate could get, and every edit would make the whole pool stale. The judgment orders the
+report's Apply next list and never moves a role between tiers. Haiku 5.5 isn't good enough for it
+(2026-12-25, 117 shortlisted postings, two runs each): it repeated its own level on 96, against 110
+for Sonnet 5.6, and called one posting `never` in one run and `like` in the other.
 
 ## LLM output schema — field order is reasoning order
 

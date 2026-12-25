@@ -38,6 +38,14 @@ def _job_dict(row) -> dict:
         "first_seen_at": job.first_seen_at.isoformat() if job.first_seen_at else None,
         "last_seen_at": job.last_seen_at.isoformat() if job.last_seen_at else None,
         "description_hash": job.description_hash,
+        "interest": {
+            "level": row.interest.interest.value,
+            "subject": row.interest.subject,
+            "reason": row.interest.reason,
+            "model_name": row.interest.model_name,
+        }
+        if row.interest
+        else None,
     }
     if ev is not None:
         d["evaluation"] = {

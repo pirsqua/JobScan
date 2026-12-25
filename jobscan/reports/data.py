@@ -29,6 +29,8 @@ from jobscan.models import (
     EvaluateStats,
     Evaluation,
     EvidenceClassification,
+    Interest,
+    InterestJudgment,
     JobPosting,
     RequirementImportance,
     RequirementStrength,
@@ -53,6 +55,9 @@ class JobReportRow:
     unconfirmed_since: dt.date | None = None
     # Every application sent to this company, whichever posting it was for.
     company_applications: list[Application] = field(default_factory=list)
+    # Whether the candidate would want the role; None when unjudged (no work_interests in the
+    # profile, never shortlisted, or the check hasn't run yet).
+    interest: InterestJudgment | None = None
 
 
 @dataclass
@@ -414,13 +419,25 @@ _APPLY_NEXT_COUNT = 5
 _RECENT_APPLICATION_DAYS = 30
 
 
+# Apply next takes the roles the candidate would most want first. An unjudged role counts as an
+# ordinary one, and a subject they dislike or rule out is left to the Best Bets section.
+_INTEREST_ORDER = (Interest.LOVE, Interest.LIKE, Interest.PASSABLE)
+
+
 def _apply_next(best_bets: list[JobReportRow], today: dt.date) -> list[JobReportRow]:
-    """The first few Best Bets in rank order, one per company, leaving out companies applied to in
-    the last month. A list short enough to finish: of the 61 postings that were Best Bets in some
-    report between 2026-10-28 and 2026-12-18, 15 had closed by the end of it."""
+    """The first few Best Bets, the most wanted first and otherwise in rank order: one per company,
+    leaving out companies applied to in the last month. A list short enough to finish: of the 61
+    postings that were Best Bets in some report between 2026-10-28 and 2026-12-18, 15 had closed by
+    the end of it. Every Best Bet is one the candidate could get, so here what they want decides."""
+
+    def interest(row: JobReportRow) -> Interest:
+        return row.interest.interest if row.interest else Interest.PASSABLE
+
+    wanted = [row for row in best_bets if interest(row) in _INTEREST_ORDER]
+    wanted.sort(key=lambda row: _INTEREST_ORDER.index(interest(row)))
     chosen: list[JobReportRow] = []
     companies: set[int | None] = set()
-    for row in best_bets:
+    for row in wanted:
         recent = any(
             (today - a.applied_on).days <= _RECENT_APPLICATION_DAYS
             for a in row.company_applications
@@ -534,6 +551,7 @@ def assemble_report_data(
                 if crawl_stats is not None and job.last_seen_at < crawl_stats.started_at
                 else None,
                 company_applications=applications_by_company.get(company.name.casefold(), []),
+                interest=db.get_interest(job.id),
             )
         )
 

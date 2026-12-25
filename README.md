@@ -18,8 +18,8 @@ companies and postings were processed — never an implied "comprehensive" cover
 ## How it works
 
 ```
-crawl ──► title gate ──► factual filters ──► triage (Haiku) ──► full evaluation (Sonnet) ──► report
-          (code)          (code)              cheap, may skip     cached per description
+crawl ──► title gate ──► factual filters ──► triage (Haiku) ──► full evaluation (Sonnet) ──► interest ──► report
+          (code)          (code)              cheap, may skip     cached per description      shortlist only
 ```
 
 1. **Crawl.** One adapter per job-board platform fetches every active company's current
@@ -47,7 +47,11 @@ crawl ──► title gate ──► factual filters ──► triage (Haiku) �
    unknown type get one separate, cached
    product-vs-consulting call. A model that declines to answer (a safety refusal) leaves the
    posting awaiting evaluation — never rejected.
-5. **Report.** Markdown, CSV and JSON in `out/`, timestamped in Pacific time.
+5. **Interest check (optional).** When your profile has a `work_interests` section, each
+   shortlisted role gets one more short call: what is this team's software about, and would you
+   enjoy it — love, like, passable, dislike or never? It orders **Apply next** and nothing else.
+   The full evaluation never sees your interests, so they can't hide a role you could get.
+6. **Report.** Markdown, CSV and JSON in `out/`, timestamped in Pacific time.
 
 A shortlist entry in the Markdown report looks like this (a fictional posting, judged against the
 example profile):
@@ -147,7 +151,8 @@ Then make them yours:
   the facts code uses: `min_base_salary`, `candidate_state` / `candidate_state_name` (the state
   you can be employed in), `candidate_time_zone`, and optionally `excluded_time_zones` (zones whose
   working hours rule a posting out, required or merely preferred). Every evaluation is judged
-  against this file, so it's where to tune what gets recommended.
+  against this file, so it's where to tune what gets recommended. `work_interests` (optional) says
+  what you'd enjoy working on, for the interest check.
 - **`jobscan_companies.yaml`** — the companies to search; see [The employer registry](#the-employer-registry).
 - **`applications.yaml`** — delete the example entry; add one per role you apply to (see
   [Daily use](#daily-use)).
@@ -182,7 +187,7 @@ applications:
 
 | Section | Meaning |
 |---|---|
-| **Apply next** (at the top) | Up to five Best Bets to act on now: one per company, none at a company you applied to in the last month |
+| **Apply next** (at the top) | Up to five Best Bets to act on now, the ones you'd most want first: one per company, none at a company you applied to in the last month, none about something you dislike |
 | **Best Bets** | Strong or plausible match at or below your level, with nothing required missing and every central requirement shown directly, not by transfer — a below-level role is flagged so you can ask about leveling |
 | **Growth Bets** | One step up (no more than one material growth dimension), or at your level with one gap: a required qualification missing, or a central one met only by transfer |
 | **Attractive Stretches** | Real overlap but a genuine stretch, still judged worth applying to: two or more such gaps, more than one step up, or a borderline verdict |
@@ -251,14 +256,15 @@ another settings file.
 Only `evaluate` (and `run`) spend money. Crawling, reporting, auditing and cache hits are free,
 and both LLM calls cache the shared system prompt and candidate profile. A full evaluation costs
 about 3.9 cents on Sonnet 5.6 at low effort, over four fifths of it the model's thinking and
-answer, and a triage call a small fraction of a cent. A daily run sends only new or changed postings, so it
-usually costs $0.10 to $0.60. The first run over a new registry, and re-screening the whole cached
-set after a rubric change, are the expensive operations.
+answer; a triage call costs a small fraction of a cent, and an interest check about 0.7 cents. A
+daily run sends only new or changed postings, so it usually costs $0.10 to $0.60. The first run over
+a new registry, and re-screening the whole cached set after a rubric change, are the expensive
+operations.
 
 `--batch` (on `evaluate` or `run`) sends the calls through Anthropic's Message Batches API, which
 bills every token at half price. The price is waiting: the calls go out in rounds (triage, then
-full evaluations, then second looks), and each round waits for its batch to end, usually within
-minutes and at most a day. Cache hits inside a batch are best-effort, but the first measured run
+full evaluations, then second looks, then interest checks), and each round waits for its batch to
+end, usually within minutes and at most a day. Cache hits inside a batch are best-effort, but the first measured run
 matched a direct one: two rounds of 6–7 minutes, 6 of 7 full evaluations read the cache, and each
 cost 2 cents instead of 3.7. It suits refreshes and discovery days, and can't be combined with
 `--limit`. Ctrl+C cancels the batch in flight; postings already finished stay saved.
@@ -287,7 +293,9 @@ profile change marks everything stale; an evaluation prompt, schema or model cha
 evaluations; a triage prompt or model change only triage screen-outs. Every evaluation is kept,
 so reverting a change brings the earlier verdicts back on the next `--refresh-stale` without new
 API calls. The profile's code-only keys (`candidate_state`, `candidate_state_name`,
-`candidate_time_zone`, `excluded_time_zones`) aren't part of the fingerprint.
+`candidate_time_zone`, `excluded_time_zones`) aren't part of the fingerprint. Neither is
+`work_interests`: interest checks are few and cheap, so the next `evaluate` simply redoes the ones
+whose interests, prompt, model or posting changed.
 Dry-run a refresh first (`evaluate --dry-run --refresh-stale`), and validate a change on a handful
 of known postings — some that should pass, some that must stay rejected — before re-screening
 everything.

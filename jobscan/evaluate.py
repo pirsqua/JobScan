@@ -1,5 +1,6 @@
 """Evaluation orchestration: safe factual filters, then (for unknown companies) one cached
-company-classification call, then one cached-by-description-hash job evaluation call.
+company-classification call, then one cached-by-description-hash job evaluation call, and last, for
+what that shortlists, one call on whether the candidate would want the role.
 
 Manual overrides always win: a job-level "verdict" override or a company-level "classification"
 override short-circuits the automated pipeline for that entity.
@@ -18,12 +19,15 @@ from jobscan.db import Database
 from jobscan.filters import FilterReason, apply_factual_filters
 from jobscan.http_client import make_client
 from jobscan.llm.batch import MessageBatcher
-from jobscan.llm.client import AnthropicClient, LlmCallError
+from jobscan.llm.client import AnthropicClient, LlmCallError, StructuredResult
 from jobscan.llm.company_eval import classify_company, fetch_homepage_text
+from jobscan.llm.interest import judge_interest
 from jobscan.llm.job_eval import evaluate_job
 from jobscan.llm.prompts import (
     evaluation_rubric_version,
+    interest_input_hash,
     load_profile,
+    render_interests,
     render_profile_text,
     triage_rubric_version,
 )
@@ -37,6 +41,7 @@ from jobscan.models import (
     EvaluateStats,
     Evaluation,
     FilterLogEntry,
+    InterestJudgment,
     JobPosting,
     ScopeFit,
     SpecialistTenureAssessment,
@@ -283,10 +288,30 @@ def _screen(
     return outcome
 
 
-def _screen_in_batches(
+def _run_calls[R](
     pending: list[tuple[JobPosting, Company]],
-    screen: Callable[[JobPosting, Company], _Screening],
-    record: Callable[[_Screening], None],
+    call: Callable[[JobPosting, Company], R],
+    record: Callable[[R], None],
+    workers: int,
+    batcher: MessageBatcher | None,
+) -> None:
+    """Make each pending posting's LLM calls in a worker thread, and ``record`` each result on this
+    one (all database work stays here)."""
+    if not pending:
+        return
+    if batcher is not None:
+        _run_in_batches(pending, call, record, batcher)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(call, job, company) for job, company in pending]
+        for future in as_completed(futures):
+            record(future.result())
+
+
+def _run_in_batches[R](
+    pending: list[tuple[JobPosting, Company]],
+    call: Callable[[JobPosting, Company], R],
+    record: Callable[[R], None],
     batcher: MessageBatcher,
 ) -> None:
     """Every pending posting in a thread of its own, so that each round of calls — triage, full
@@ -295,14 +320,14 @@ def _screen_in_batches(
     recorded stays saved, and the rest stays awaiting evaluation."""
     batcher.join(len(pending))
 
-    def screen_then_leave(job: JobPosting, company: Company) -> _Screening:
+    def call_then_leave(job: JobPosting, company: Company) -> R:
         try:
-            return screen(job, company)
+            return call(job, company)
         finally:
             batcher.leave()
 
     with ThreadPoolExecutor(max_workers=len(pending)) as pool:
-        futures = {pool.submit(screen_then_leave, job, company) for job, company in pending}
+        futures = {pool.submit(call_then_leave, job, company) for job, company in pending}
         try:
             while futures:
                 # A timeout, so Ctrl+C reaches this thread while a batch runs (up to a day).
@@ -312,6 +337,91 @@ def _screen_in_batches(
         except BaseException:
             batcher.cancel()
             raise
+
+
+def _awaiting_interest(
+    db: Database, settings: Settings, interests: str
+) -> list[tuple[JobPosting, Company, str]]:
+    """Shortlisted postings whose interest is unjudged, or was judged on another input (an edited
+    ``work_interests``, a changed posting, another model), each with its input hash."""
+    awaiting = []
+    for job in db.get_active_jobs():
+        company = db.get_company(job.company_id)
+        evaluation = db.get_evaluation_for_job(job.id)
+        if (
+            company is None
+            or not company.active
+            or evaluation is None
+            or shortlist_section(evaluation) == "rejected_or_unverified"
+        ):
+            continue
+        if (
+            evaluation.model_name != "manual_override"
+            and not apply_factual_filters(job, company, settings.min_base_salary).passed
+        ):
+            continue
+        input_hash = interest_input_hash(
+            interests,
+            company,
+            job,
+            settings.anthropic_model,
+            settings.anthropic_thinking,
+            settings.anthropic_effort,
+        )
+        current = db.get_interest(job.id)
+        if current is None or current.input_hash != input_hash:
+            awaiting.append((job, company, input_hash))
+    return awaiting
+
+
+def _judge_interests(
+    db: Database,
+    settings: Settings,
+    interests: str,
+    client: AnthropicClient | None,
+    stats: EvaluateStats,
+    workers: int,
+    batcher: MessageBatcher | None,
+    limit: int | None,
+) -> None:
+    """Judge how much the candidate would want each shortlisted role, by the profile's
+    ``work_interests``. Runs last, once this run's shortlist is settled. Uses the main model: on 117
+    shortlisted postings run twice each (2026-12-25), Sonnet 5.6 gave 110 the same level both times
+    and Haiku 5.5 96, at under a cent a call."""
+    awaiting = _awaiting_interest(db, settings, interests)
+    if client is None:
+        stats.interests_unjudged = len(awaiting)
+        return
+    if limit is not None:
+        made = stats.sent_to_llm + stats.companies_classified + stats.triaged
+        awaiting = awaiting[: max(0, limit - made)]
+    hashes = {job.id: input_hash for job, _, input_hash in awaiting}
+
+    def judge(
+        job: JobPosting, company: Company
+    ) -> tuple[InterestJudgment, StructuredResult] | None:
+        try:
+            return judge_interest(client, interests, company, job, hashes[job.id])
+        except LlmCallError as exc:
+            # The role stays on the shortlist, unjudged; the next run tries again.
+            logger.warning(
+                "interest check failed",
+                extra=log_extra(job_id=job.id, title=job.title, error=str(exc)),
+            )
+            return None
+
+    def record(judged: tuple[InterestJudgment, StructuredResult] | None) -> None:
+        if judged is None:
+            return
+        judgment, result = judged
+        db.save_interest(judgment)
+        stats.interests_judged += 1
+        stats.input_tokens += result.input_tokens
+        stats.output_tokens += result.output_tokens
+        stats.cache_creation_input_tokens += result.cache_creation_input_tokens
+        stats.cache_read_input_tokens += result.cache_read_input_tokens
+
+    _run_calls([(job, company) for job, company, _ in awaiting], judge, record, workers, batcher)
 
 
 def evaluate_all(
@@ -325,9 +435,9 @@ def evaluate_all(
     batch: bool = False,
     batcher: MessageBatcher | None = None,
 ) -> EvaluateStats:
-    """``limit``, if set, caps the number of real LLM calls (job evaluations + company
-    classifications + triage screens) made in this run — factual filtering and cache hits are
-    free and unaffected. Useful for bounding spend on a single invocation. With a limit, postings
+    """``limit``, if set, caps the number of real LLM calls (job evaluations, company
+    classifications, triage screens and interest checks) made in this run — factual filtering and
+    cache hits are free and unaffected. Useful for bounding spend on a single invocation. With a limit, postings
     are screened one at a time, so the cap is exact; without one, ``settings.evaluate_workers``
     make their LLM calls in parallel (all database work stays on this thread).
 
@@ -347,9 +457,9 @@ def evaluate_all(
 
     ``batch`` sends every LLM call through the Message Batches API at half price
     (jobscan.llm.batch). Each round of calls waits for its batch to end — usually minutes, at most
-    a day — and a run takes up to three rounds (triage, full evaluations, second looks), plus one
-    per company classification. It can't take a ``limit``, which needs calls made one at a time.
-    ``batcher`` is for tests; it's normally built from the API key."""
+    a day — and a run takes up to four rounds (triage, full evaluations, second looks, interest
+    checks), plus one per company classification. It can't take a ``limit``, which needs calls made
+    one at a time. ``batcher`` is for tests; it's normally built from the API key."""
     if batch and limit is not None:
         raise ValueError("a batched run can't take a limit: the cap needs calls made one at a time")
     stats = EvaluateStats()
@@ -642,13 +752,11 @@ def evaluate_all(
                 followers[key] = []
                 pending.append((job, company))
 
-    if pending and batcher is not None:
-        _screen_in_batches(pending, screen, record, batcher)
-    elif pending:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(screen, job, company) for job, company in pending]
-            for future in as_completed(futures):
-                record(future.result())
+    _run_calls(pending, screen, record, workers, batcher)
+
+    interests = render_interests(profile)
+    if interests:
+        _judge_interests(db, settings, interests, client, stats, workers, batcher, limit)
 
     stats.finished_at = _now()
     if run_id is not None:

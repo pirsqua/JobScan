@@ -27,6 +27,8 @@ from jobscan.models import (
     EvidenceClassification,
     FilterLogEntry,
     FrontendFit,
+    Interest,
+    InterestJudgment,
     JobPosting,
     JobStatus,
     ManualOverride,
@@ -134,6 +136,16 @@ CREATE TABLE IF NOT EXISTS evaluations (
     model_name TEXT,
     input_tokens INTEGER,
     output_tokens INTEGER,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS interest_judgments (
+    job_id INTEGER PRIMARY KEY REFERENCES jobs(id),
+    interest TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 
@@ -543,6 +555,7 @@ class Database:
             for job_id in job_ids:
                 self.conn.execute("DELETE FROM filter_log WHERE job_id=?", (job_id,))
                 self.conn.execute("DELETE FROM evaluations WHERE job_id=?", (job_id,))
+                self.conn.execute("DELETE FROM interest_judgments WHERE job_id=?", (job_id,))
                 self.conn.execute("DELETE FROM job_snapshots WHERE job_id=?", (job_id,))
             self.conn.execute("DELETE FROM jobs WHERE company_id=?", (company.id,))
             self.conn.execute("DELETE FROM companies WHERE id=?", (company.id,))
@@ -964,6 +977,43 @@ class Database:
             ),
         )
         return cur.lastrowid
+
+    # ------------------------------------------------------------------
+    # Interest judgments
+    # ------------------------------------------------------------------
+
+    def get_interest(self, job_id: int) -> InterestJudgment | None:
+        row = self.conn.execute(
+            "SELECT * FROM interest_judgments WHERE job_id = ?", (job_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        return InterestJudgment(
+            job_id=row["job_id"],
+            interest=Interest(row["interest"]),
+            subject=row["subject"],
+            reason=row["reason"],
+            model_name=row["model_name"],
+            input_hash=row["input_hash"],
+            created_at=_parse_dt(row["created_at"]),
+        )
+
+    def save_interest(self, judgment: InterestJudgment) -> None:
+        """A posting's one current judgment, replacing any earlier one."""
+        self.conn.execute(
+            "INSERT OR REPLACE INTO interest_judgments "
+            "(job_id, interest, subject, reason, model_name, input_hash, created_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (
+                judgment.job_id,
+                judgment.interest.value,
+                judgment.subject,
+                judgment.reason,
+                judgment.model_name,
+                judgment.input_hash,
+                _dt(judgment.created_at),
+            ),
+        )
 
     # ------------------------------------------------------------------
     # Manual overrides

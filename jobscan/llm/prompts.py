@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from jobscan.llm.schemas import JOB_EVALUATION_SCHEMA, TRIAGE_SCHEMA
+from jobscan.llm.schemas import INTEREST_SCHEMA, JOB_EVALUATION_SCHEMA, TRIAGE_SCHEMA
 from jobscan.models import Company, JobPosting
 
 
@@ -416,6 +416,74 @@ def triage_rubric_version(profile_text: str, model: str, thinking: str | None) -
         profile_text,
         model,
         thinking or "",
+    )
+
+
+INTEREST_SYSTEM = """You judge how much one candidate would enjoy the subject of a job: what its \
+software is about, day after day. Whether they could get the job, and its pay, level, tools and \
+company culture, are judged elsewhere and don't count here.
+
+Judge what this team works on, from its responsibilities, not only the employer's industry: the \
+billing team at a robotics company works on billing. When the posting says little about the team, \
+judge the company's product. Adjectives say nothing about the subject: "complex", "hard problems", \
+"massive scale", "AI-powered" and "data-driven" appear in postings of every kind, and any software \
+has some logic in it.
+
+Levels:
+- love: the subject itself is something the candidate says they love — it is what the team's code \
+models or computes, not a feature you could argue is in there somewhere.
+- like: not that, but it shares something real with what they love, and you can name what.
+- passable: an ordinary subject that neither draws nor repels them, or one they call passable.
+- dislike: they say they dislike it, or the work mainly serves something they dislike.
+- never: they rule it out, or the work mainly serves something they rule out."""
+
+
+def render_interests(profile: dict) -> str:
+    """The profile's ``work_interests`` as text, or "" without any. Kept out of
+    ``render_profile_text``, so that tastes never sway a judgment of fit and editing them
+    re-judges no verdicts."""
+    interests = profile.get("work_interests") or {}
+    return "\n\n".join(
+        f"{level.capitalize()}:\n{_bullets(interests[level])}"
+        for level in ("love", "like", "passable", "dislike", "never")
+        if interests.get(level)
+    )
+
+
+def build_interests_block(interests: str) -> str:
+    return f"# What the candidate says they would enjoy\n\n{interests}\n\n"
+
+
+def build_interest_user_message(company: Company, job: JobPosting) -> str:
+    return f"""# Job posting
+
+Company: {company.name}
+Title: {job.title}
+
+Full description:
+---
+{job.description_text}
+---"""
+
+
+def interest_input_hash(
+    interests: str,
+    company: Company,
+    job: JobPosting,
+    model: str,
+    thinking: str | None,
+    effort: str | None,
+) -> str:
+    """Fingerprint of everything that decides an interest judgment. These calls are few and cheap,
+    so unlike a verdict one is made again whenever any of it changes."""
+    return _fingerprint(
+        INTEREST_SYSTEM,
+        json.dumps(INTEREST_SCHEMA, sort_keys=True),
+        interests,
+        build_interest_user_message(company, job),
+        model,
+        thinking or "",
+        effort or "",
     )
 
 

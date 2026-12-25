@@ -60,29 +60,43 @@ def _applied_here_line(row: JobReportRow) -> list[str]:
 def _render_apply_next(data: ReportData) -> list[str]:
     lines = ["## Apply next", ""]
     if not data.apply_next:
-        lines += ["_No Best Bets at a company you haven't applied to in the last month._", ""]
+        lines += [
+            ("_No Best Bets you'd want at a company you haven't applied to in the last month._"),
+            "",
+        ]
         return lines
     lines += [
         (
-            f"_{len(data.apply_next)} of the {len(data.best_bets)} Best Bets, in the same order: one "
-            "per company, none at a company you applied to in the last month. Apply, or pass with a "
-            "reason (`passed` in your applications file)._"
+            f"_{len(data.apply_next)} of the {len(data.best_bets)} Best Bets, the ones you'd most "
+            "want to work on first: one per company, none at a company you applied to in the last "
+            "month, none about something you dislike. Apply, or pass with a reason (`passed` in "
+            "your applications file)._"
         ),
         "",
-        "| Role | Salary | Posted | Culture | Your applications here |",
-        "|---|---|---|---|---|",
+        "| Role | Interest | Salary | Posted | Culture | Your applications here |",
+        "|---|---|---|---|---|---|",
     ]
     for row in data.apply_next:
-        job, score = row.job, row.company.culture_score
+        job = row.job
         role = f"{row.company.name} — {job.title}".replace("|", "\\|")
         lines.append(
-            f"| [{role}]({job.apply_url or job.posting_url}) | {_salary_range(job)} | "
+            f"| [{role}]({job.apply_url or job.posting_url}) | "
+            f"{row.interest.interest.value if row.interest else 'not judged'} | "
+            f"{_salary_range(job)} | "
             f"{_days(row.age_days)} ago{_unconfirmed(row)} | "
-            f"{f'{score:g}/10' if score is not None else 'unscored'} | "
+            f"{_culture_grade(row.company)} | "
             f"{_applied_here(row) or 'none'} |"
         )
     lines.append("")
     return lines
+
+
+def _interest_line(row: JobReportRow) -> list[str]:
+    """What the role's software is about and how much the candidate would enjoy it, once judged."""
+    if row.interest is None:
+        return []
+    judged = row.interest
+    return [f"- Interest: **{judged.interest.value}** — {judged.subject} {judged.reason}"]
 
 
 def _salary_range(job: JobPosting) -> str:
@@ -102,17 +116,18 @@ def _culture_anchor(company: Company) -> str:
     return f"culture-{company.id}"
 
 
+def _culture_grade(company: Company) -> str:
+    """'7.5/10 (medium confidence)', or "unscored"."""
+    if company.culture_score is None:
+        return "unscored"
+    confidence = f" ({company.culture_confidence} confidence)" if company.culture_confidence else ""
+    return f"{company.culture_score:g}/10{confidence}"
+
+
 def _culture_line(company: Company) -> str:
-    """The employer's culture score, or "unscored", linked to its entry in the Culture section,
-    which says what the score rests on or why there is none."""
-    if company.culture_score is not None:
-        confidence = (
-            f" ({company.culture_confidence} confidence)" if company.culture_confidence else ""
-        )
-        grade = f"{company.culture_score:g}/10{confidence}"
-    else:
-        grade = "unscored"
-    return f"- Culture: {grade} — [why](#{_culture_anchor(company)})"
+    """The employer's grade, linked to its entry in the Culture section, which says what it rests
+    on or why there is none."""
+    return f"- Culture: {_culture_grade(company)} — [why](#{_culture_anchor(company)})"
 
 
 def _render_culture(data: ReportData) -> list[str]:
@@ -382,6 +397,7 @@ def _render_shortlist(
                 f"confidence {ev.confidence:.2f})"
             ),
             "",
+            *_interest_line(row),
             _evidence_line(ev),
             f"- Salary: {_salary_line(job)}",
             _culture_line(company),
@@ -438,6 +454,7 @@ def _render_attractive_stretches(rows: list[JobReportRow]) -> list[str]:
         lines += [
             f"### {_role(row)} ({ev.verdict.value}, {ev.scope_fit.value})",
             "",
+            *_interest_line(row),
             _evidence_line(ev),
             f"- Salary: {_salary_line(job)}",
             _culture_line(company),

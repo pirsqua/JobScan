@@ -75,6 +75,10 @@ def cmd_evaluate(args: argparse.Namespace, settings: Settings) -> int:
                     f"${per_posting * stats.unverified:.2f} if every one reaches it — triage skips "
                     "some, and near-misses get a second look"
                 )
+        if stats.interests_unjudged:
+            print(
+                f"Interest checks: {stats.interests_unjudged} shortlisted roles, under a cent each"
+            )
         return 0
     _print_evaluation_run(stats, settings)
     print(
@@ -96,10 +100,11 @@ def _print_evaluation_run(stats: EvaluateStats, settings: Settings) -> None:
         if stats.second_looks
         else ""
     )
+    interests = f", {stats.interests_judged} interest checks" if stats.interests_judged else ""
     cost = stats.estimated_cost_usd(settings)
     print(
         f"This run: {stats.newly_filtered} newly rejected by factual filters, {triage}"
-        f"{stats.sent_to_llm} full evaluations{second}, {stats.llm_errors} LLM errors; "
+        f"{stats.sent_to_llm} full evaluations{second}{interests}, {stats.llm_errors} LLM errors; "
         f"cost {f'${cost:.2f}' if cost is not None else 'n/a'}"
     )
     print(f"New verdicts: {stats.new_verdict_counts or 'none'}")
@@ -305,7 +310,8 @@ _REFRESH_STALE_HELP = (
 )
 _BATCH_HELP = (
     "Send the LLM calls through the Message Batches API at half price. Each round of calls "
-    "(triage, full evaluations, second looks) waits for its batch: usually minutes, at most a day. "
+    "(triage, full evaluations, second looks, interest checks) waits for its batch: usually "
+    "minutes, at most a day. "
     "Not combinable with --limit."
 )
 
