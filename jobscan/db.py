@@ -839,6 +839,15 @@ class Database:
         ).fetchone()
         return self._row_to_evaluation(row) if row else None
 
+    def get_full_evaluation_for_job(self, job_id: int) -> Evaluation | None:
+        """The posting's latest full evaluation, under any rubric, looking past triage skips."""
+        row = self.conn.execute(
+            "SELECT * FROM evaluations WHERE job_id=? AND COALESCE(model_name, '') NOT LIKE 'triage:%' "
+            "ORDER BY id DESC LIMIT 1",
+            (job_id,),
+        ).fetchone()
+        return self._row_to_evaluation(row) if row else None
+
     def _row_to_evaluation(self, row: sqlite3.Row) -> Evaluation:
         specialist_tenure_raw = json.loads(row["specialist_tenure_json"] or "{}")
         requirement_evidence_raw = json.loads(row["requirement_evidence_json"] or "[]")

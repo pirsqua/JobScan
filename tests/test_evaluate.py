@@ -1176,6 +1176,70 @@ class TestRubricVersion:
             settings
         )
 
+    def _refresh_with_a_triage_that_skips(self, db, settings):
+        full_sdk = FakeSdkClient([json_response(VALID_EVALUATION)])
+        triage_sdk = FakeSdkClient([triage_response(skip_full_evaluation=True)])
+        stats = evaluate_all(
+            db,
+            settings,
+            client=AnthropicClient(api_key=None, model="test-model", client=full_sdk),
+            triage_client=AnthropicClient(
+                api_key=None, model="test-haiku-model", client=triage_sdk
+            ),
+            refresh_stale=True,
+        )
+        return stats, triage_sdk.messages.call_count, full_sdk.messages.call_count
+
+    def test_triage_cannot_drop_a_posting_a_full_evaluation_shortlisted(
+        self, db: Database, settings
+    ):
+        # Observed in a refresh: one cheap triage call dropped a role the full evaluation had put on
+        # the shortlist, and asked again about the same posting it kept it ten times out of ten.
+        job = self._evaluate_once(db, settings)
+        self._age(db, job)
+
+        stats, triage_calls, full_calls = self._refresh_with_a_triage_that_skips(db, settings)
+
+        assert (triage_calls, full_calls) == (0, 1)
+        assert stats.triaged == 0
+        assert db.get_evaluation_for_job(job.id).verdict == Verdict.STRONG_MATCH
+
+    def test_a_triage_skip_since_then_does_not_hide_the_shortlisting(self, db: Database, settings):
+        job = self._evaluate_once(db, settings)
+        shortlisted = db.get_evaluation_for_job(job.id)
+        db.save_evaluation(
+            dataclasses.replace(
+                shortlisted,
+                id=None,
+                verdict=Verdict.REJECT,
+                worth_applying=False,
+                model_name="triage:test-haiku-model",
+            )
+        )
+        self._age(db, job)
+
+        _, triage_calls, full_calls = self._refresh_with_a_triage_that_skips(db, settings)
+
+        assert (triage_calls, full_calls) == (0, 1)
+
+    def test_a_posting_the_full_evaluation_rejected_is_still_triaged(self, db: Database, settings):
+        job = self._evaluate_once(
+            db,
+            settings,
+            dict(
+                VALID_EVALUATION,
+                verdict="reject",
+                worth_applying=False,
+                primary_rejection_reason="Requires Rust.",
+            ),
+        )
+        self._age(db, job)
+
+        stats, triage_calls, full_calls = self._refresh_with_a_triage_that_skips(db, settings)
+
+        assert (triage_calls, full_calls) == (1, 0)
+        assert stats.triage_skipped == 1
+
     def test_refresh_stale_leaves_current_verdicts_alone(self, db: Database, settings):
         self._evaluate_once(db, settings)
         sdk = FakeSdkClient([])

@@ -529,16 +529,21 @@ def evaluate_all(
     # location or at another title or salary is judged on its own: see compute_details_hash.
     pending: list[tuple[JobPosting, Company]] = []
     followers: dict[tuple[str, str], list[JobPosting]] = {}
+    # Postings whose last full evaluation shortlisted them go straight to a new one: one cheap call
+    # must not overrule a careful one. Observed in a refresh: triage dropped such a posting, and
+    # asked about it ten more times it kept it every time.
+    triage_exempt: set[tuple[str, str]] = set()
 
     def screen(job: JobPosting, company: Company) -> _Screening:
         assert client is not None
+        exempt = (job.description_hash, compute_details_hash(job)) in triage_exempt
         return _screen(
             job,
             company,
             profile,
             profile_text,
             client,
-            triage_client,
+            None if exempt else triage_client,
             settings,
             full_rubric,
             triage_rubric,
@@ -742,6 +747,10 @@ def evaluate_all(
             if client is None:
                 stats.unverified += 1
                 continue
+
+            earlier = db.get_full_evaluation_for_job(job.id)
+            if earlier is not None and shortlist_section(earlier) != "rejected_or_unverified":
+                triage_exempt.add(key)
 
             if key in followers:
                 followers[key].append(job)

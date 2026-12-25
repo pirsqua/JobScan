@@ -145,6 +145,11 @@ required is left to the model: don't add pattern-matching of skill sentences ("G
 "ideally", "you do not need experience with ...") — it was tried and proved too ambiguous. Every
 check there may only turn a skip into a full evaluation — never the reverse.
 
+A skip is also one cheap sample: asked again with the same prompt, Haiku took back 19 of 136 language
+skips (2026-12-25, 68 postings, two runs each). So a posting whose last full evaluation
+shortlisted it isn't triaged again (`triage_exempt` in `evaluate_all`), only re-evaluated. Test a
+`TRIAGE_SYSTEM` change on the standing skips and on clear mismatches, several runs each.
+
 ## Architectural boundaries — keep these separate
 
 - `jobscan/job_family.py` (is this posting even software engineering?) runs at **crawl time**,
