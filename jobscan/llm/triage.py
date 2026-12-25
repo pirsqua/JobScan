@@ -58,13 +58,15 @@ _NOT_REMOTE_RE = re.compile(
 # was quoted as not_remote; "Candidates in the San Francisco area are required to be in the office
 # 2 days a week" binds only SF locals; "Employees based in our San Francisco, New York, and
 # Bangalore hubs are expected to work from the office" skipped a posting located "United States -
-# Remote".
+# Remote"; "This role is hybrid (3 days a week in our SF or NY office) or remote" lost a shortlisted
+# role; "If you're based in the NYC metro area, you'll work from our headquarters" and "candidates
+# within 1-hour commuting distance of the office may be expected to work onsite" bind only locals.
 _REMOTE_OFFERED_RE = re.compile(
-    r"100% remote|fully remote|remote[- ]first|remote[- ]friendly|or (work )?remotely|work from anywhere|"
-    r"#li-remote|remote (option|eligible)|"
+    r"100% remote|fully remote|remote[- ]first|remote[- ]friendly|\bor (work |fully )?remote(ly)?\b|"
+    r"work from anywhere|#li-remote|remote (option|eligible)|"
     r"(candidates|employees|those|people|you) (who are |who live |who reside )?(in|near|within|based in|located in) "
     r"(the |our |one of our )?[\w .,'-]{0,60}(area|metro|region|office|hub|location|campus)(e?s)? "
-    r"(are|will|must|should|is)|if you (live|are|reside)\b|local to"
+    r"(are|will|must|should|is|may)|if you( live| are|'re| reside)\b|local to"
 )
 # A quote that rules some places out disqualifies only when the candidate's state is one of them.
 # Observed live: "a remote position open to candidates residing in the US except the San Francisco

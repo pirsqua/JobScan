@@ -233,6 +233,9 @@ class TestLocation:
             # Binds only people at its hubs, on a posting located "United States - Remote".
             "Employees based in our  San Francisco, New York, and Bangalore  hubs are expected to work from the office at least 40% of the time",
             "Remote-first company with an optional office in Austin",
+            "This role is hybrid (3 days a week in our SF or NY office) or remote",
+            "If you’re based in the Chicago metro area, you’ll work from our headquarters Monday through Friday.",
+            "candidates within 1-hour commuting distance of the office may be expected to work onsite most of the time",
         ],
     )
     def test_location_quote_that_offers_remote_work_or_binds_only_locals(self, quote):
