@@ -13,6 +13,9 @@ from jobscan.models import Company, JobPosting, JobStatus, RawPosting
 from jobscan.parsing import normalize_employment_type, normalize_location, resolve_salary
 
 _WHITESPACE_RE = re.compile(r"\s+")
+# An image pasted into the posting, which some boards leave in the plain text. Observed on one Ashby
+# board: 80,000 characters of it in an 85,000-character posting, all of which would go to the models.
+_INLINE_FILE_RE = re.compile(r"\[?data:[\w.+-]+/[\w.+-]+;base64,[A-Za-z0-9+/=]*\]?")
 
 
 def html_to_text(html: str | None) -> str:
@@ -69,7 +72,7 @@ def normalize_posting(
     now = now or datetime.now(UTC)
 
     description_text = raw.description_text or html_to_text(raw.description_html)
-    description_text = description_text.strip()
+    description_text = _INLINE_FILE_RE.sub("", description_text).strip()
     description_hash = compute_description_hash(description_text or raw.title)
 
     remote_scope, _note = normalize_location(

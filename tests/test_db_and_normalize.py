@@ -56,6 +56,23 @@ class TestDescriptionHash:
         assert compute_description_hash("Hello world") != compute_description_hash("Goodbye world")
 
 
+class TestInlineImages:
+    def test_a_pasted_image_is_dropped_and_the_text_around_it_kept(
+        self, sample_company: Company, settings: Settings
+    ):
+        image = "[data:image/png;base64," + "iVBORw0KGgo+/A" * 1000 + "==]"
+        raw = make_raw(description_text=f"About us {image} We pay $180,000 - $220,000/year.")
+        job = normalize_posting(raw, dataclasses.replace(sample_company, id=1), settings)
+        assert job.description_text == "About us  We pay $180,000 - $220,000/year."
+
+    def test_prose_about_data_is_left_alone(self, sample_company: Company, settings: Settings):
+        text = "You own the data: pipelines/ETL, base64, and [data: quality] checks. $180,000/year."
+        job = normalize_posting(
+            make_raw(description_text=text), dataclasses.replace(sample_company, id=1), settings
+        )
+        assert job.description_text == text
+
+
 class TestUpsertCompany:
     def test_insert_then_update_by_ats_and_board(self, db: Database, sample_company: Company):
         first_id = db.upsert_company(sample_company)
